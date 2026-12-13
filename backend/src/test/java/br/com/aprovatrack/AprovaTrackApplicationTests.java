@@ -94,6 +94,52 @@ class AprovaTrackApplicationTests {
         mvc.perform(get("/api/library/categories/" + categoryId + "/disciplines").session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
 
+        MvcResult parentAResult = mvc.perform(post("/api/library/contents").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"name":"Fundamentos de Banco de Dados","description":"Conceitos essenciais"}
+                        """)).andExpect(status().isCreated()).andReturn();
+        String parentA = parentAResult.getResponse().getContentAsString().substring(7,
+                parentAResult.getResponse().getContentAsString().indexOf(',') - 1);
+        MvcResult parentBResult = mvc.perform(post("/api/library/contents").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"name":"Modelagem de Dados","description":"Modelos e normalização"}
+                        """)).andExpect(status().isCreated()).andReturn();
+        String parentB = parentBResult.getResponse().getContentAsString().substring(7,
+                parentBResult.getResponse().getContentAsString().indexOf(',') - 1);
+        MvcResult childResult = mvc.perform(post("/api/library/contents").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"name":"Normalização","description":"Formas normais"}
+                        """)).andExpect(status().isCreated()).andReturn();
+        String child = childResult.getResponse().getContentAsString().substring(7,
+                childResult.getResponse().getContentAsString().indexOf(',') - 1);
+
+        mvc.perform(put("/api/library/disciplines/" + disciplineId + "/contents/" + child)
+                .with(csrf()).session(session)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/library/disciplines/" + disciplineId + "/contents").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].name").value("Normalização"));
+        mvc.perform(put("/api/library/contents/" + parentA + "/children/" + child)
+                .with(csrf()).session(session)).andExpect(status().isNoContent());
+        mvc.perform(put("/api/library/contents/" + parentB + "/children/" + child)
+                .with(csrf()).session(session)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/library/contents/" + child + "/parents").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        mvc.perform(get("/api/library/contents/" + parentA + "/children").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].name").value("Normalização"));
+        mvc.perform(put("/api/library/contents/" + child + "/children/" + parentA)
+                .with(csrf()).session(session)).andExpect(status().isConflict());
+
+        mvc.perform(delete("/api/library/disciplines/" + disciplineId + "/contents/" + child)
+                .with(csrf()).session(session)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/library/contents/" + child).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Normalização"));
+        mvc.perform(post("/api/library/contents/" + child + "/archive").with(csrf()).session(session))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/library/contents/" + child).session(session)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/contents/" + child + "/reactivate").with(csrf()).session(session))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/library/contents/" + child).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Normalização"));
+
         mvc.perform(post("/api/auth/logout").with(csrf()).session(session)).andExpect(status().isNoContent());
         mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/library/categories")).andExpect(status().isUnauthorized());
