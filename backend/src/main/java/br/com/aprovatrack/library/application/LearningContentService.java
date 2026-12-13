@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import jakarta.persistence.EntityNotFoundException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.*;
 
@@ -36,7 +37,7 @@ public class LearningContentService {
     public Content create(UUID owner, String name, String description) {
         String normalized=requiredName(name); UUID id=UUID.randomUUID(); Instant now=Instant.now();
         jdbc.update("INSERT INTO app.learning_content(id,owner_id,name,description,created_at,updated_at) VALUES (?,?,?,?,?,?)",
-                id,owner,normalized,clean(description),now,now);
+                id,owner,normalized,clean(description),Timestamp.from(now),Timestamp.from(now));
         return get(owner,id);
     }
     @Transactional
