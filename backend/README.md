@@ -5,10 +5,11 @@ API REST do AprovaTrack, implementada em Java 25 e Spring Boot 4.2.0.
 ## Pré-requisitos
 
 - JDK 25
-- Apache Maven 3.10.3 (Maven Wrapper ainda será adicionado e validado)
-- Docker com Docker Compose
+- Docker Engine/Desktop com Docker Compose (necessário para testes de integração com Testcontainers)
 
-## Iniciar o banco
+Maven não precisa ser instalado globalmente: o repositório inclui Maven Wrapper 3.3.4, configurado para baixar e executar Maven 3.10.3.
+
+## Iniciar o banco para desenvolvimento local
 
 Na raiz do repositório:
 
@@ -18,18 +19,26 @@ docker compose -f infrastructure/compose.yaml up -d postgres
 
 ## Executar a API
 
-Na pasta `backend/`:
+Na raiz do repositório:
 
 ```bash
-mvn spring-boot:run
+./mvnw -f backend/pom.xml spring-boot:run
+```
+
+No Windows:
+
+```powershell
+.\mvnw.cmd -f backend\pom.xml spring-boot:run
 ```
 
 A API usa por padrão `jdbc:postgresql://localhost:5432/aprovatrack`, usuário `aprovatrack` e senha local `aprovatrack_dev`. Esses valores podem ser substituídos por `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`.
 
 ## Testar
 
+Os testes de integração iniciam PostgreSQL 18 automaticamente com Testcontainers. Docker deve estar disponível.
+
 ```bash
-mvn verify
+./mvnw -f backend/pom.xml verify
 ```
 
 ## Health checks
@@ -51,4 +60,4 @@ Com a aplicação em execução:
 
 ## Estado atual
 
-Scaffold inicial criado: configuração Maven, classe de inicialização Spring Boot, Actuator, integração de datasource, JPA, Flyway e teste de contexto. O build e os testes ainda precisam ser executados no ambiente de desenvolvimento/CI; não considerar o scaffold validado até essa execução.
+Scaffold inicial, integração JPA/PostgreSQL/Flyway, Maven Wrapper e teste de integração PostgreSQL 18 adicionados. A execução real do build ainda depende do GitHub Actions ou do ambiente local com JDK 25 e Docker; só considerar validado após pipeline verde.

@@ -19,20 +19,6 @@ jobs:
   backend:
     name: Build and test backend
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_DB: aprovatrack
-          POSTGRES_USER: aprovatrack
-          POSTGRES_PASSWORD: aprovatrack_ci
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U aprovatrack -d aprovatrack"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -45,15 +31,12 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
 
-      - name: Verify Maven and Java
+      - name: Verify Java and Maven Wrapper
         run: |
           java -version
-          mvn --version
+          chmod +x mvnw
+          ./mvnw --version
 
-      - name: Build and test
+      - name: Build and test with PostgreSQL Testcontainers
         working-directory: backend
-        env:
-          DB_URL: jdbc:postgresql://localhost:5432/aprovatrack
-          DB_USERNAME: aprovatrack
-          DB_PASSWORD: aprovatrack_ci
-        run: mvn --batch-mode --no-transfer-progress verify
+        run: ../mvnw --batch-mode --no-transfer-progress verify
