@@ -15,6 +15,9 @@
 - [ADR-002 — Stack tecnológica](decisions/ADR-002-technology-stack.md)
 - [ADR-003 — Autenticação e bootstrap inicial](decisions/ADR-003-authentication.md)
 
+### Implementação
+- Biblioteca: categorias e disciplinas, com associação N:N e isolamento por usuário.
+
 ### Desenvolvimento
 - [Backend — execução e testes](../backend/README.md)
 - [Infraestrutura local e PostgreSQL](../infrastructure/README.md)
