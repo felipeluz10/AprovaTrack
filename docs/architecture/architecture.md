@@ -63,20 +63,19 @@ Uma aplicação backend, uma aplicação frontend, PostgreSQL e armazenamento de
 ## Stack aprovada
 
 - Java 25 LTS.
-- Spring Boot 4.2.x, sujeito à confirmação de disponibilidade/compatibilidade no início da implementação.
+- Spring Boot 4.2.0, validado com Java 25 no CI.
 - Spring MVC, Spring Security, Spring Data JPA.
 - PostgreSQL 18.
 - Flyway.
 - Vue 3, TypeScript, Vite, Pinia e PrimeVue.
-- Maven, JUnit, Mockito, Testcontainers, Vitest e Playwright.
+- Maven 3.10.3 via Wrapper 3.3.4, JUnit, Mockito e Testcontainers 2.0.5; Vitest e Playwright serão validados na inicialização do frontend.
 - Docker Compose.
 
-## Pontos a resolver antes da implementação
+## Pontos a resolver antes de cada fatia funcional
 
-1. Validar versões exatas e compatibilidade do conjunto de dependências.
-2. Definir política de autenticação e recuperação de senha.
-3. Fechar modelo físico e estratégia de integridade para associações.
-4. Definir snapshots imutáveis de plano e edital.
-5. Definir política de sessão ativa e recuperação do cronômetro.
-6. Definir armazenamento e política de backup.
-7. Definir convenções de transação e comunicação entre módulos.
+1. Definir política de autenticação, recuperação de senha e contexto do usuário antes de expor dados pessoais.
+2. Fechar o modelo físico e a estratégia de integridade para associações específicas de cada módulo.
+3. Definir snapshots imutáveis de plano e edital antes de implementar versionamento.
+4. Definir política de sessão ativa e recuperação do cronômetro antes da execução de estudos.
+5. Definir armazenamento e política de backup antes de anexos e arquivos.
+6. Definir convenções de transação e comunicação entre módulos conforme os primeiros casos de uso.
