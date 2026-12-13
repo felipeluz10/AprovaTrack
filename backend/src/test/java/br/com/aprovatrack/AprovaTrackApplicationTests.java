@@ -67,14 +67,14 @@ class AprovaTrackApplicationTests {
                 .content("{\\"name\\":\\"Tecnologia da Informação\\",\\"description\\":\\"Área principal\\"}"))
                 .andExpect(status().isCreated()).andReturn();
         String categoryId=categoryResult.getResponse().getContentAsString()
-                .replaceAll(".*\\"id\\":\\"([^\\"]+)\\".*","$1");
+                .substring(7,43);
         MvcResult disciplineResult=mvc.perform(post("/api/library/disciplines").with(csrf())
                 .session((org.springframework.mock.web.MockHttpSession)session)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\\"name\\":\\"Banco de Dados\\",\\"description\\":\\"SQL e modelagem\\"}"))
                 .andExpect(status().isCreated()).andReturn();
         String disciplineId=disciplineResult.getResponse().getContentAsString()
-                .replaceAll(".*\\"id\\":\\"([^\\"]+)\\".*","$1");
+                .substring(7,43);
         mvc.perform(put("/api/library/categories/"+categoryId+"/disciplines/"+disciplineId).with(csrf())
                 .session((org.springframework.mock.web.MockHttpSession)session))
                 .andExpect(status().isNoContent());
