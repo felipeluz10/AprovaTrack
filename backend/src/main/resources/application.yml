@@ -20,10 +20,18 @@ spring:
     enabled: true
     schemas: app
     default-schema: app
-
 server:
   port: ${SERVER_PORT:8080}
-
+  servlet:
+    session:
+      cookie:
+        name: APPROVATRACK_SESSION
+        http-only: true
+        secure: ${SESSION_COOKIE_SECURE:false}
+        same-site: lax
+app:
+  security:
+    bootstrap-token: ${BOOTSTRAP_TOKEN:}
 management:
   endpoints:
     web:
@@ -33,7 +41,6 @@ management:
     health:
       probes:
         enabled: true
-
 info:
   app:
     name: AprovaTrack API

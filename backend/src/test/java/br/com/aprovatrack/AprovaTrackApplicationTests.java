@@ -1,62 +1,67 @@
 package br.com.aprovatrack;
 
-import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @Testcontainers
-@SpringBootTest
+@SpringBootTest(properties = "app.security.bootstrap-token=test-only-bootstrap-secret")
+@AutoConfigureMockMvc
 class AprovaTrackApplicationTests {
-
-    @Container
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18")
-            .withDatabaseName("aprovatrack_test")
-            .withUsername("aprovatrack")
-            .withPassword("aprovatrack_test");
-
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
-
-    @Autowired
-    private Flyway flyway;
-
-    @DynamicPropertySource
-    static void configureDataSource(DynamicPropertyRegistry registry) {
+    @Container static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18")
+            .withDatabaseName("aprovatrack_test").withUsername("aprovatrack").withPassword("aprovatrack_test");
+    @Autowired JdbcTemplate jdbcTemplate;
+    @Autowired MockMvc mvc;
+    @DynamicPropertySource static void configureDataSource(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
     }
-
-    @Test
-    void contextLoads() {
-        assertThat(jdbcTemplate).isNotNull();
-    }
-
-    @Test
-    void connectsToPostgreSql18() {
-        String serverVersion = jdbcTemplate.queryForObject("SHOW server_version", String.class);
-
-        assertThat(serverVersion).startsWith("18.");
+    @Test void contextLoadsAndConnectsToPostgreSql18() {
+        assertThat(jdbcTemplate.queryForObject("SHOW server_version", String.class)).startsWith("18.");
         assertThat(jdbcTemplate.queryForObject("SELECT 1", Integer.class)).isEqualTo(1);
     }
-
-    @Test
-    void appliesInitialFlywayMigration() {
-        String schema = jdbcTemplate.queryForObject(
-                "SELECT schema_name FROM information_schema.schemata WHERE schema_name = 'app'",
-                String.class
-        );
-
-        assertThat(schema).isEqualTo("app");
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("1");
+    @Test void appliesInitialFlywayMigrations() {
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='app' AND table_name='user_account'",
+                Integer.class)).isEqualTo(1);
+    }
+    @Test void bootstrapsOneAccountAuthenticatesAndDestroysSession() throws Exception {
+        String bootstrap="""
+          {"token":"test-only-bootstrap-secret","email":"Study.User@example.com",
+           "displayName":"Study User","password":"a-long-test-password-2026"}
+          """;
+        mvc.perform(post("/api/auth/bootstrap").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(bootstrap))
+                .andExpect(status().isCreated());
+        String hash=jdbcTemplate.queryForObject("SELECT password_hash FROM app.user_account", String.class);
+        assertThat(hash).startsWith("{bcrypt}").doesNotContain("a-long-test-password-2026");
+        mvc.perform(post("/api/auth/bootstrap").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(bootstrap))
+                .andExpect(status().isConflict());
+        String login=""" 
+          {"email":"STUDY.USER@example.com","password":"a-long-test-password-2026"}
+          """;
+        MvcResult result=mvc.perform(post("/api/auth/login").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(login)).andExpect(status().isOk()).andReturn();
+        var session=result.getRequest().getSession(false);
+        assertThat(session).isNotNull();
+        mvc.perform(get("/api/auth/me").session((org.springframework.mock.web.MockHttpSession)session))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/auth/logout").with(csrf())
+                .session((org.springframework.mock.web.MockHttpSession)session)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
     }
 }
