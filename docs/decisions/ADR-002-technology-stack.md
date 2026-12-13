@@ -20,13 +20,13 @@ Adotar a seguinte stack inicial:
 | Segurança | Spring Security gerenciado pelo BOM do Spring Boot |
 | Persistência | Spring Data JPA e Hibernate gerenciados pelo BOM do Spring Boot |
 | Banco de dados | PostgreSQL 18 (imagem Docker major tag `postgres:18`; fixar patch/digest no ambiente de produção) |
-| Migrações | Flyway gerenciado por versão explicitamente compatível com Spring Boot 4.2 |
-| Build backend | Maven 3.10.3, com Maven Wrapper no repositório |
+| Migrações | Spring Boot Starter Flyway 4.2.0 + Flyway PostgreSQL gerenciado pelo BOM |
+| Build backend | Maven 3.10.3 via Maven Wrapper 3.3.4 |
 | Frontend | Vue 3 e TypeScript |
 | Build frontend | Vite |
 | Estado frontend | Pinia |
 | Componentes | PrimeVue |
-| Testes backend | JUnit, Mockito e Testcontainers |
+| Testes backend | JUnit, Mockito e Testcontainers 2.0.5 (módulos JUnit Jupiter e PostgreSQL) |
 | Testes frontend | Vitest e Vue Test Utils |
 | Testes ponta a ponta | Playwright |
 | Ambiente local | Docker Compose |
@@ -40,9 +40,9 @@ Adotar a seguinte stack inicial:
 | Java 25 + Spring Boot 4.2.0 | Compatível conforme faixa oficial do Spring Boot |
 | Maven | Spring Boot 4.2.0 requer Maven 3.6.3 ou superior; Maven 3.10.3 excede o mínimo |
 | PostgreSQL | PostgreSQL 18 é release oficial; usar a linha major 18 |
-| Containers de teste | Testcontainers será usado na integração; confirmar módulos e versões no primeiro build |
+| Containers de teste | Testcontainers 2.0.5 gerenciado pelo BOM do Spring Boot; PostgreSQL 18 validado em integração |
 
-A matriz confirma a compatibilidade de Java, Spring Boot e Maven. Ela não substitui o build real do projeto: versões exatas de bibliotecas gerenciadas, plugins Maven, Flyway, Testcontainers e ferramentas frontend deverão ser resolvidas pelo BOM/catálogos oficiais e comprovadas pelo CI ao criar o scaffold.
+A matriz foi comprovada por build real no GitHub Actions em 2026-12-13. O pipeline utilizou JDK 25, Maven Wrapper 3.3.4/Maven 3.10.3, Spring Boot 4.2.0, Flyway e Testcontainers 2.0.5, iniciando PostgreSQL 18.7 e executando os testes de integração com sucesso. Ferramentas frontend ainda serão validadas quando o frontend for inicializado.
 
 ## Justificativa
 
@@ -56,7 +56,7 @@ A matriz confirma a compatibilidade de Java, Spring Boot e Maven. Ela não subst
 ## Restrições e diretrizes
 
 1. Usar o BOM do Spring Boot para alinhar Spring Framework, Spring Security, Spring Data e demais dependências gerenciadas; evitar fixar versões individuais sem justificativa.
-2. Incluir Maven Wrapper e fixar a versão Maven 3.10.3 no repositório.
+2. Incluir Maven Wrapper 3.3.4 e fixar Maven 3.10.3 no repositório.
 3. Fixar versões de plugins Maven e dependências não gerenciadas pelo BOM.
 4. Não usar versões snapshot ou release candidate no MVP.
 5. Não atualizar versões principais sem registrar uma nova decisão.
@@ -80,4 +80,7 @@ A matriz confirma a compatibilidade de Java, Spring Boot e Maven. Ela não subst
 - [Spring Boot 4.2 — requisitos de sistema](https://docs.spring.io/spring-boot/system-requirements.html)
 - [Oracle — Java SE Support Roadmap](https://www.oracle.com/java/technologies/java-se-support-roadmap.html)
 - [Apache Maven — downloads e versão corrente](https://maven.apache.org/download.cgi)
+- [Apache Maven Wrapper — documentação](https://maven.apache.org/tools/wrapper/)
+- [Spring Boot — inicialização com Flyway](https://docs.spring.io/spring-boot/how-to/data-initialization.html)
+- [Testcontainers — PostgreSQL](https://java.testcontainers.org/modules/databases/postgres/)
 - [PostgreSQL 18 — anúncio oficial](https://www.postgresql.org/about/news/postgresql-18-released/)
