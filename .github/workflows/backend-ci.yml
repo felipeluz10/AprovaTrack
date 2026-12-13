@@ -1,0 +1,59 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-ci.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Build and test backend
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: aprovatrack
+          POSTGRES_USER: aprovatrack
+          POSTGRES_PASSWORD: aprovatrack_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U aprovatrack -d aprovatrack"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Verify Maven and Java
+        run: |
+          java -version
+          mvn --version
+
+      - name: Build and test
+        working-directory: backend
+        env:
+          DB_URL: jdbc:postgresql://localhost:5432/aprovatrack
+          DB_USERNAME: aprovatrack
+          DB_PASSWORD: aprovatrack_ci
+        run: mvn --batch-mode --no-transfer-progress verify
