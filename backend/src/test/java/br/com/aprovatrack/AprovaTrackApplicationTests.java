@@ -1,5 +1,6 @@
 package br.com.aprovatrack;
 
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -25,6 +26,9 @@ class AprovaTrackApplicationTests {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private Flyway flyway;
+
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
@@ -43,5 +47,16 @@ class AprovaTrackApplicationTests {
 
         assertThat(serverVersion).startsWith("18.");
         assertThat(jdbcTemplate.queryForObject("SELECT 1", Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void appliesInitialFlywayMigration() {
+        String schema = jdbcTemplate.queryForObject(
+                "SELECT schema_name FROM information_schema.schemata WHERE schema_name = 'app'",
+                String.class
+        );
+
+        assertThat(schema).isEqualTo("app");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("1");
     }
 }

@@ -14,8 +14,11 @@ Maven não precisa ser instalado globalmente: o repositório inclui Maven Wrappe
 Na raiz do repositório:
 
 ```bash
+cp .env.example .env
 docker compose -f infrastructure/compose.yaml up -d postgres
 ```
+
+O arquivo `.env` é local e ignorado pelo Git. Os valores padrão do Compose são apenas para desenvolvimento.
 
 ## Executar a API
 
@@ -49,15 +52,20 @@ Com a aplicação em execução:
 - `GET /actuator/health/liveness`
 - `GET /actuator/health/readiness`
 
+## Persistência
+
+- Flyway controla todas as mudanças estruturais do banco.
+- A migração inicial cria o schema `app`; migrações de funcionalidades serão adicionadas de forma incremental.
+- Hibernate usa `ddl-auto=validate`; não cria nem atualiza o esquema automaticamente.
+- O schema padrão de persistência é `app`.
+
 ## Convenções
 
 - Manter o domínio independente de Spring, JPA e HTTP.
 - Organizar código por módulo de negócio e camadas internas.
-- Não expor entidades de persistência diretamente na API.
+- Não expor entidades JPA diretamente pela API.
 - Configurações sensíveis somente por variáveis de ambiente ou mecanismo seguro equivalente.
-- Evolução do banco exclusivamente por migrações Flyway.
-- Hibernate usa `ddl-auto=validate`; nunca deve criar ou atualizar o esquema automaticamente.
 
 ## Estado atual
 
-Scaffold inicial, integração JPA/PostgreSQL/Flyway, Maven Wrapper e teste de integração PostgreSQL 18 adicionados. A execução real do build ainda depende do GitHub Actions ou do ambiente local com JDK 25 e Docker; só considerar validado após pipeline verde.
+Maven Wrapper, scaffold Spring Boot, integração PostgreSQL/Flyway, migração inicial do schema e teste de integração com PostgreSQL 18 estão versionados. O build e os testes serão considerados validados somente após execução bem-sucedida no CI.

@@ -6,9 +6,10 @@ Infraestrutura de desenvolvimento local e automação.
 
 O serviço de banco está definido em `compose.yaml`.
 
-Na raiz do repositório:
+Na raiz do repositório, copie as configurações de exemplo e inicie o serviço:
 
 ```bash
+cp .env.example .env
 docker compose -f infrastructure/compose.yaml up -d postgres
 docker compose -f infrastructure/compose.yaml ps
 docker compose -f infrastructure/compose.yaml logs -f postgres
@@ -21,7 +22,7 @@ Configuração padrão exclusivamente para desenvolvimento local:
 - Senha: `aprovatrack_dev`
 - Porta: `5432`
 
-Os valores podem ser substituídos por variáveis de ambiente: `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` e `POSTGRES_PORT`.
+Os valores podem ser substituídos em `.env` por `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` e `POSTGRES_PORT`. O arquivo `.env` está ignorado pelo Git.
 
 Não reutilize as credenciais padrão em ambientes compartilhados ou de produção. Não versione arquivos `.env` nem segredos.
 
@@ -39,4 +40,4 @@ docker compose -f infrastructure/compose.yaml down -v
 
 ## CI
 
-O workflow `.github/workflows/backend-ci.yml` executa build e testes do backend com Java 25 e PostgreSQL 18 em pushes e pull requests que alterem o backend ou o próprio workflow.
+O workflow `.github/workflows/backend-ci.yml` executa build e testes do backend com Java 25 e PostgreSQL 18 em pushes e pull requests que alterem o backend ou o próprio workflow. Os testes de integração usam Testcontainers e não dependem de um serviço PostgreSQL compartilhado no runner.

@@ -13,10 +13,13 @@ spring:
       ddl-auto: validate
     properties:
       hibernate:
+        default_schema: app
         jdbc:
           time_zone: UTC
   flyway:
     enabled: true
+    schemas: app
+    default-schema: app
 
 server:
   port: ${SERVER_PORT:8080}
