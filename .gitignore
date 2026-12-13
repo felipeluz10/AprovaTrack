@@ -1,0 +1,48 @@
+# Java / Maven
+**/target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/**/target/
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.project
+.classpath
+.settings/
+
+# Java runtime
+hs_err_pid*
+replay_pid*
+
+# Node / frontend
+**/node_modules/
+**/dist/
+**/.vite/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Local data and uploads
+data/
+uploads/
+storage/
+*.dump
+*.backup
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test / coverage reports
+**/coverage/
+**/test-results/
+**/playwright-report/
