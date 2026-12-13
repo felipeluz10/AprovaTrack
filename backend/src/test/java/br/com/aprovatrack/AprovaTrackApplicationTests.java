@@ -17,6 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 @Testcontainers
 @SpringBootTest(properties = "app.security.bootstrap-token=test-only-bootstrap-secret")
@@ -26,72 +27,75 @@ class AprovaTrackApplicationTests {
             .withDatabaseName("aprovatrack_test").withUsername("aprovatrack").withPassword("aprovatrack_test");
     @Autowired JdbcTemplate jdbcTemplate;
     @Autowired MockMvc mvc;
-    @DynamicPropertySource static void configureDataSource(DynamicPropertyRegistry registry) {
+
+    @DynamicPropertySource
+    static void configureDataSource(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
     }
+
     @Test void contextLoadsAndConnectsToPostgreSql18() {
         assertThat(jdbcTemplate.queryForObject("SHOW server_version", String.class)).startsWith("18.");
         assertThat(jdbcTemplate.queryForObject("SELECT 1", Integer.class)).isEqualTo(1);
     }
+
     @Test void appliesInitialFlywayMigrations() {
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='app' AND table_name='user_account'",
                 Integer.class)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='app' AND table_name='category_discipline'",
+                Integer.class)).isEqualTo(1);
     }
-    @Test void bootstrapsOneAccountAuthenticatesAndDestroysSession() throws Exception {
-        String bootstrap="""
-          {"token":"test-only-bootstrap-secret","email":"Study.User@example.com",
-           "displayName":"Study User","password":"a-long-test-password-2026"}
-          """;
+
+    @Test void bootstrapsAuthenticatesAndManagesLibraryForTheAuthenticatedOwner() throws Exception {
+        String bootstrap = """
+                {"token":"test-only-bootstrap-secret","email":"Study.User@example.com",
+                 "displayName":"Study User","password":"a-long-test-password-2026"}
+                """;
         mvc.perform(post("/api/auth/bootstrap").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(bootstrap))
                 .andExpect(status().isCreated());
-        String hash=jdbcTemplate.queryForObject("SELECT password_hash FROM app.user_account", String.class);
+        String hash = jdbcTemplate.queryForObject("SELECT password_hash FROM app.user_account", String.class);
         assertThat(hash).startsWith("{bcrypt}").doesNotContain("a-long-test-password-2026");
         mvc.perform(post("/api/auth/bootstrap").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(bootstrap))
                 .andExpect(status().isConflict());
-        String login=""" 
-          {"email":"STUDY.USER@example.com","password":"a-long-test-password-2026"}
-          """;
-        MvcResult result=mvc.perform(post("/api/auth/login").with(csrf())
+
+        String login = """
+                {"email":"STUDY.USER@example.com","password":"a-long-test-password-2026"}
+                """;
+        MvcResult loginResult = mvc.perform(post("/api/auth/login").with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(login)).andExpect(status().isOk()).andReturn();
-        var session=result.getRequest().getSession(false);
+        var session = (org.springframework.mock.web.MockHttpSession) loginResult.getRequest().getSession(false);
         assertThat(session).isNotNull();
-        mvc.perform(get("/api/auth/me").session((org.springframework.mock.web.MockHttpSession)session))
-                .andExpect(status().isOk());
+        mvc.perform(get("/api/auth/me").session(session)).andExpect(status().isOk());
 
-        MvcResult categoryResult=mvc.perform(post("/api/library/categories").with(csrf())
-                .session((org.springframework.mock.web.MockHttpSession)session)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\\"name\\":\\"Tecnologia da Informação\\",\\"description\\":\\"Área principal\\"}"))
-                .andExpect(status().isCreated()).andReturn();
-        String categoryId=categoryResult.getResponse().getContentAsString()
-                .substring(7,43);
-        MvcResult disciplineResult=mvc.perform(post("/api/library/disciplines").with(csrf())
-                .session((org.springframework.mock.web.MockHttpSession)session)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\\"name\\":\\"Banco de Dados\\",\\"description\\":\\"SQL e modelagem\\"}"))
-                .andExpect(status().isCreated()).andReturn();
-        String disciplineId=disciplineResult.getResponse().getContentAsString()
-                .substring(7,43);
-        mvc.perform(put("/api/library/categories/"+categoryId+"/disciplines/"+disciplineId).with(csrf())
-                .session((org.springframework.mock.web.MockHttpSession)session))
-                .andExpect(status().isNoContent());
-        mvc.perform(get("/api/library/categories/"+categoryId+"/disciplines")
-                .session((org.springframework.mock.web.MockHttpSession)session))
-                .andExpect(status().isOk())
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$[0].name").value("Banco de Dados"));
-        mvc.perform(delete("/api/library/categories/"+categoryId+"/disciplines/"+disciplineId).with(csrf())
-                .session((org.springframework.mock.web.MockHttpSession)session))
-                .andExpect(status().isNoContent());
-        mvc.perform(get("/api/library/categories/"+categoryId+"/disciplines")
-                .session((org.springframework.mock.web.MockHttpSession)session))
-                .andExpect(status().isOk())
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$").isEmpty());
+        MvcResult categoryResult = mvc.perform(post("/api/library/categories").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"name":"Tecnologia da Informação","description":"Área principal"}
+                        """)).andExpect(status().isCreated()).andReturn();
+        String categoryJson = categoryResult.getResponse().getContentAsString();
+        String categoryId = categoryJson.substring(7, categoryJson.indexOf(',') - 1);
 
-        mvc.perform(post("/api/auth/logout").with(csrf())
-                .session((org.springframework.mock.web.MockHttpSession)session)).andExpect(status().isNoContent());
+        MvcResult disciplineResult = mvc.perform(post("/api/library/disciplines").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"name":"Banco de Dados","description":"SQL e modelagem"}
+                        """)).andExpect(status().isCreated()).andReturn();
+        String disciplineJson = disciplineResult.getResponse().getContentAsString();
+        String disciplineId = disciplineJson.substring(7, disciplineJson.indexOf(',') - 1);
+
+        mvc.perform(put("/api/library/categories/" + categoryId + "/disciplines/" + disciplineId)
+                .with(csrf()).session(session)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/library/categories/" + categoryId + "/disciplines").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].name").value("Banco de Dados"));
+
+        mvc.perform(delete("/api/library/categories/" + categoryId + "/disciplines/" + disciplineId)
+                .with(csrf()).session(session)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/library/categories/" + categoryId + "/disciplines").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+
+        mvc.perform(post("/api/auth/logout").with(csrf()).session(session)).andExpect(status().isNoContent());
         mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/library/categories")).andExpect(status().isUnauthorized());
     }
 }
