@@ -60,6 +60,36 @@ class AprovaTrackApplicationTests {
         assertThat(session).isNotNull();
         mvc.perform(get("/api/auth/me").session((org.springframework.mock.web.MockHttpSession)session))
                 .andExpect(status().isOk());
+
+        MvcResult categoryResult=mvc.perform(post("/api/library/categories").with(csrf())
+                .session((org.springframework.mock.web.MockHttpSession)session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\\"name\\":\\"Tecnologia da Informação\\",\\"description\\":\\"Área principal\\"}"))
+                .andExpect(status().isCreated()).andReturn();
+        String categoryId=categoryResult.getResponse().getContentAsString()
+                .replaceAll(".*\\"id\\":\\"([^\\"]+)\\".*","$1");
+        MvcResult disciplineResult=mvc.perform(post("/api/library/disciplines").with(csrf())
+                .session((org.springframework.mock.web.MockHttpSession)session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\\"name\\":\\"Banco de Dados\\",\\"description\\":\\"SQL e modelagem\\"}"))
+                .andExpect(status().isCreated()).andReturn();
+        String disciplineId=disciplineResult.getResponse().getContentAsString()
+                .replaceAll(".*\\"id\\":\\"([^\\"]+)\\".*","$1");
+        mvc.perform(put("/api/library/categories/"+categoryId+"/disciplines/"+disciplineId).with(csrf())
+                .session((org.springframework.mock.web.MockHttpSession)session))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/library/categories/"+categoryId+"/disciplines")
+                .session((org.springframework.mock.web.MockHttpSession)session))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$[0].name").value("Banco de Dados"));
+        mvc.perform(delete("/api/library/categories/"+categoryId+"/disciplines/"+disciplineId).with(csrf())
+                .session((org.springframework.mock.web.MockHttpSession)session))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/library/categories/"+categoryId+"/disciplines")
+                .session((org.springframework.mock.web.MockHttpSession)session))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$").isEmpty());
+
         mvc.perform(post("/api/auth/logout").with(csrf())
                 .session((org.springframework.mock.web.MockHttpSession)session)).andExpect(status().isNoContent());
         mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
