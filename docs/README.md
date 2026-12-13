@@ -14,6 +14,11 @@
 - [ADR-001 — Monólito modular](decisions/ADR-001-modular-monolith.md)
 - [ADR-002 — Stack tecnológica](decisions/ADR-002-technology-stack.md)
 
+### Desenvolvimento
+- [Backend — execução e testes](../backend/README.md)
+- [Infraestrutura local e PostgreSQL](../infrastructure/README.md)
+- [Workflow de CI](../.github/workflows/backend-ci.yml)
+
 ## Convenções
 
 - Requisitos e decisões devem ter identificadores estáveis quando aplicável.
