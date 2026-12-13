@@ -13,6 +13,7 @@
 ### Decisões arquiteturais
 - [ADR-001 — Monólito modular](decisions/ADR-001-modular-monolith.md)
 - [ADR-002 — Stack tecnológica](decisions/ADR-002-technology-stack.md)
+- [ADR-003 — Autenticação e bootstrap inicial](decisions/ADR-003-authentication.md)
 
 ### Desenvolvimento
 - [Backend — execução e testes](../backend/README.md)
