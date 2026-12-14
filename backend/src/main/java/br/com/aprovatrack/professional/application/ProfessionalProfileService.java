@@ -57,7 +57,7 @@ public class ProfessionalProfileService {
     public Goal updateGoal(UUID owner,UUID id,String title,String area,String description,Integer priority,String status,LocalDate targetDate){
         getGoal(owner,id);int p=priority==null?3:priority;if(p<1||p>5)throw bad("Priority must be between 1 and 5");
         String s=normalize(status,GOAL_STATUSES,"goal status");
-        if(s.equals("COMPLETED"))jdbc.update("UPDATE app.professional_goal SET is_primary=FALSE WHERE owner_id=? AND id=?",owner,id);
+        if(!s.equals("ACTIVE"))jdbc.update("UPDATE app.professional_goal SET is_primary=FALSE WHERE owner_id=? AND id=?",owner,id);
         jdbc.update("UPDATE app.professional_goal SET title=?,area=?,description=?,priority=?,status=?,target_date=?,updated_at=now() WHERE owner_id=? AND id=?",
             required(title,180,"Goal title"),clean(area),clean(description),p,s,targetDate,owner,id);
         return getGoal(owner,id);
@@ -138,8 +138,8 @@ public class ProfessionalProfileService {
         if((start==null)!=(end==null))throw bad("Both exception times must be supplied together");
         Integer overlap=jdbc.queryForObject("""
           SELECT COUNT(*) FROM app.availability_exception WHERE owner_id=? AND exception_date=?
-            AND ((start_time IS NULL AND end_time IS NULL) OR (? IS NULL AND ? IS NULL)
-              OR (start_time < ? AND end_time > ?))
+            AND ((start_time IS NULL AND end_time IS NULL) OR (CAST(? AS TIME) IS NULL AND CAST(? AS TIME) IS NULL)
+              OR (start_time < CAST(? AS TIME) AND end_time > CAST(? AS TIME)))
           """,Integer.class,owner,date,start==null?null:Time.valueOf(start),end==null?null:Time.valueOf(end),
             start==null?null:Time.valueOf(end),start==null?null:Time.valueOf(start));
         if(overlap!=null&&overlap>0)throw bad("Availability exceptions cannot overlap");
