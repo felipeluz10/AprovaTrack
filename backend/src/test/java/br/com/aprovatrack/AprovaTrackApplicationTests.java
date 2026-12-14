@@ -379,6 +379,50 @@ class AprovaTrackApplicationTests {
                         """)).andExpect(status().isCreated());
         mvc.perform(get("/api/profile/availability/exceptions").session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+
+        MvcResult studyGoalResult=mvc.perform(post("/api/study-goals").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"contestId":"%s","contentId":"%s","title":"Carga semanal de estudos","type":"TIME",
+                         "periodType":"WEEKLY","startDate":"2026-12-14","endDate":"2026-12-20",
+                         "targetValue":600,"unit":"MINUTES"}
+                        """.formatted(contestId,child))).andExpect(status().isCreated()).andReturn();
+        String studyGoalJson=studyGoalResult.getResponse().getContentAsString();
+        String studyGoalId=studyGoalJson.substring(7,studyGoalJson.indexOf(',')-1);
+        MvcResult subGoalResult=mvc.perform(post("/api/study-goals").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"parentGoalId":"%s","contentId":"%s","title":"Estudar normalização","type":"CONTENT",
+                         "periodType":"CUSTOM","startDate":"2026-12-14","endDate":"2026-12-20",
+                         "targetValue":3,"unit":"ITEMS"}
+                        """.formatted(studyGoalId,child))).andExpect(status().isCreated()).andReturn();
+        String subGoalJson=subGoalResult.getResponse().getContentAsString();
+        String subGoalId=subGoalJson.substring(7,subGoalJson.indexOf(',')-1);
+        mvc.perform(get("/api/study-goals/"+studyGoalId+"/children").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/study-goals").param("contestId",contestId).param("status","ACTIVE").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        mvc.perform(post("/api/study-goals/"+studyGoalId+"/progress").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"measuredValue":120,"note":"Estudo de teoria"}
+                        """)).andExpect(status().isCreated());
+        mvc.perform(post("/api/study-goals/"+studyGoalId+"/progress").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"measuredValue":90,"note":"Resolução de questões"}
+                        """)).andExpect(status().isCreated());
+        mvc.perform(get("/api/study-goals/"+studyGoalId).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.currentProgress").value(210))
+                .andExpect(jsonPath("$.completionPercent").value(35.00));
+        mvc.perform(get("/api/study-goals/"+studyGoalId+"/progress").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        mvc.perform(put("/api/study-goals/"+studyGoalId).with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"contestId":"%s","contentId":"%s","title":"Carga semanal concluída","type":"TIME",
+                         "periodType":"WEEKLY","startDate":"2026-12-14","endDate":"2026-12-20",
+                         "targetValue":600,"unit":"MINUTES","status":"COMPLETED"}
+                        """.formatted(contestId,child))).andExpect(status().isOk());
+        mvc.perform(post("/api/study-goals/"+studyGoalId+"/progress").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"measuredValue":30}
+                        """)).andExpect(status().isBadRequest());
         mvc.perform(post("/api/auth/logout").with(csrf()).session(session)).andExpect(status().isNoContent());
         mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/library/categories")).andExpect(status().isUnauthorized());
