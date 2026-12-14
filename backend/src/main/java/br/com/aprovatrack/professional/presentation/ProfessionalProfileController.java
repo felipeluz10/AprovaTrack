@@ -23,7 +23,7 @@ public class ProfessionalProfileController {
     private final ProfessionalProfileService service;
     public ProfessionalProfileController(ProfessionalProfileService service){this.service=service;}
     public record GoalRequest(@NotBlank @Size(max=180) String title,@Size(max=80) String area,@Size(max=2000) String description,
-        Integer priority,String status,@DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate targetDate,boolean primary){}
+        Integer priority,String status,@DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate targetDate,Boolean primary){}
     public record GoalUpdateRequest(@NotBlank @Size(max=180) String title,@Size(max=80) String area,@Size(max=2000) String description,
         Integer priority,@NotBlank String status,@DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate targetDate){}
     public record GoalResponse(UUID id,String title,String area,String description,int priority,String status,LocalDate targetDate,boolean primary){}
@@ -43,7 +43,7 @@ public class ProfessionalProfileController {
     private ExceptionResponse response(ProfessionalProfileService.ExceptionDay e){return new ExceptionResponse(e.id(),e.date(),e.type(),e.startTime(),e.endTime(),e.note());}
 
     @GetMapping("/goals") public List<GoalResponse> goals(@AuthenticationPrincipal IdentityPrincipal u){return service.goals(u.userId()).stream().map(this::response).toList();}
-    @PostMapping("/goals") public ResponseEntity<GoalResponse> createGoal(@AuthenticationPrincipal IdentityPrincipal u,@Valid @RequestBody GoalRequest b){return ResponseEntity.status(HttpStatus.CREATED).body(response(service.createGoal(u.userId(),b.title(),b.area(),b.description(),b.priority(),b.status(),b.targetDate(),b.primary())));}
+    @PostMapping("/goals") public ResponseEntity<GoalResponse> createGoal(@AuthenticationPrincipal IdentityPrincipal u,@Valid @RequestBody GoalRequest b){return ResponseEntity.status(HttpStatus.CREATED).body(response(service.createGoal(u.userId(),b.title(),b.area(),b.description(),b.priority(),b.status(),b.targetDate(),Boolean.TRUE.equals(b.primary()))));}
     @PutMapping("/goals/{id}") public GoalResponse updateGoal(@AuthenticationPrincipal IdentityPrincipal u,@PathVariable UUID id,@Valid @RequestBody GoalUpdateRequest b){return response(service.updateGoal(u.userId(),id,b.title(),b.area(),b.description(),b.priority(),b.status(),b.targetDate()));}
     @PutMapping("/goals/{id}/primary") public ResponseEntity<Void> primaryGoal(@AuthenticationPrincipal IdentityPrincipal u,@PathVariable UUID id){service.setPrimaryGoal(u.userId(),id);return ResponseEntity.noContent().build();}
     @PostMapping("/goals/{id}/archive") public ResponseEntity<Void> archiveGoal(@AuthenticationPrincipal IdentityPrincipal u,@PathVariable UUID id){service.archiveGoal(u.userId(),id);return ResponseEntity.noContent().build();}
