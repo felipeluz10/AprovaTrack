@@ -260,10 +260,13 @@ class AprovaTrackApplicationTests {
                         """)).andExpect(status().isCreated()).andReturn();
         String versionTwoJson=versionTwoResult.getResponse().getContentAsString();
         String versionTwoId=versionTwoJson.substring(versionTwoJson.indexOf("\"id\":\"")+6,versionTwoJson.indexOf("\"",versionTwoJson.indexOf("\"id\":\"")+6));
-        mvc.perform(post("/api/notice-versions/"+versionTwoId+"/items").with(csrf()).session(session)
+        MvcResult versionTwoItemOneResult=mvc.perform(post("/api/notice-versions/"+versionTwoId+"/items").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"stableKey":"BD-01","itemType":"TOPIC","originalText":"Modelagem de dados e normalização","weight":2,"sequenceOrder":1}
-                        """)).andExpect(status().isCreated());
+                        """)).andExpect(status().isCreated()).andReturn();
+        String versionTwoItemOneJson=versionTwoItemOneResult.getResponse().getContentAsString();
+        String versionTwoItemOneId=versionTwoItemOneJson.substring(versionTwoItemOneJson.indexOf("\\"id\\":\\"")+6,
+                versionTwoItemOneJson.indexOf("\\"",versionTwoItemOneJson.indexOf("\\"id\\":\\"")+6));
         mvc.perform(post("/api/notice-versions/"+versionTwoId+"/items").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"stableKey":"BD-02","itemType":"TOPIC","originalText":"Banco de dados NoSQL","sequenceOrder":2}
@@ -301,6 +304,22 @@ class AprovaTrackApplicationTests {
         mvc.perform(get("/api/contents/"+child+"/notice-mappings").session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
         mvc.perform(delete("/api/notice-mappings/"+mappingId).with(csrf()).session(session)).andExpect(status().isNoContent());
+        mvc.perform(post("/api/notice-versions/"+versionTwoId+"/items/"+versionTwoItemOneId+"/mappings").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"contentId":"%s","importanceWeight":2,"status":"CONFIRMED","origin":"MANUAL"}
+                        """.formatted(child))).andExpect(status().isCreated());
+        mvc.perform(post("/api/notice-versions/"+versionTwoId+"/items/"+itemTwoId+"/mappings").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"contentId":"%s","status":"SUGGESTED","origin":"SYSTEM","confidence":0.65}
+                        """.formatted(parentA))).andExpect(status().isCreated());
+        mvc.perform(get("/api/notice-versions/"+versionTwoId+"/coverage").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalLeafCount").value(2))
+                .andExpect(jsonPath("$.mappedLeafCount").value(1)).andExpect(jsonPath("$.percentage").value(66.67))
+                .andExpect(jsonPath("$.weightingMethod").value("OFFICIAL_WEIGHT_WITH_UNIT_FALLBACK"))
+                .andExpect(jsonPath("$.items[1].suggestedMappings").value(1));
+        mvc.perform(get("/api/contests/"+contestId+"/coverage").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.notices.length()").value(1));
+
 
         mvc.perform(post("/api/auth/logout").with(csrf()).session(session)).andExpect(status().isNoContent());
         mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
