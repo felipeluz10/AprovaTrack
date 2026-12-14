@@ -1,34 +1,22 @@
-# Planejamento semanal — persistência e contrato MVP
+# Planejamento semanal — API MVP
 
-## Conceitos
-- **Plano**: proposta semanal versionada. Não é uma atividade nem uma sessão de estudo.
-- **Item do plano**: bloco sugerido associado opcionalmente a uma meta, concurso e conteúdo.
-- **Aprovação**: transforma a versão em snapshot imutável. Alterações futuras devem gerar outra versão.
-- **Replanejamento**: cria nova versão com referência à anterior; nunca atualiza um snapshot aprovado.
-
-## Persistência (V11)
-`study_plan` guarda semana, versão, estado, reserva aplicada, capacidade semanal, minutos planejados, motivo da geração e vínculo com versão anterior.
-`study_plan_item` guarda data, duração, tipo, pontuação, justificativa e nomes de referência como snapshot. As FKs compostas garantem que as referências pertençam ao mesmo usuário.
-
-Estados: DRAFT, APPROVED e SUPERSEDED. Motivos: INITIAL e REPLAN. A semana sempre começa na segunda-feira e cobre sete dias. Blocos MVP têm entre 25 e 90 minutos.
-
-## Contrato HTTP planejado
-- `POST /api/study-plans/generate` — gera uma proposta DRAFT para uma semana (segunda-feira).
+## Endpoints
+- `POST /api/study-plans/generate` — gera proposta DRAFT. Corpo: `{"weekStart":"YYYY-MM-DD"}`; a data deve ser uma segunda-feira.
 - `GET /api/study-plans?weekStart=YYYY-MM-DD` — lista versões da semana.
 - `GET /api/study-plans/{id}` — consulta plano e itens.
-- `PUT /api/study-plans/{id}/items/{itemId}` — ajusta data/duração/ordem enquanto DRAFT.
-- `DELETE /api/study-plans/{id}/items/{itemId}` — remove item enquanto DRAFT.
-- `POST /api/study-plans/{id}/approve` — aprova a versão.
-- Nova geração da mesma semana cria nova versão e preserva a anterior.
+- `PUT /api/study-plans/{id}/items/{itemId}` — altera data, duração e ordem de um item DRAFT.
+- `DELETE /api/study-plans/{id}/items/{itemId}` — remove item de um DRAFT.
+- `POST /api/study-plans/{id}/approve` — aprova o plano.
 
-## Regras da geração
-1. Exigir configuração de disponibilidade e janelas válidas; não presumir horários quando não houver configuração.
-2. Excluir dias de descanso e janelas PROHIBITED. Considerar PREFERRED e POSSIBLE.
-3. Aplicar a reserva configurada (padrão 15%) à capacidade disponível e respeitar simultaneamente os limites diário e semanal.
-4. Usar metas ativas como demanda; não converter cobertura do edital em domínio.
-5. Priorizar concurso principal/prioridade estratégica, importância confirmada do edital e metas vigentes. Ausência de evidência de aprendizagem não pode ser tratada como domínio.
-6. Explicar a pontuação em cada item. Dividir demandas em blocos sem exceder a capacidade.
-7. Alterações só são permitidas em DRAFT. A aprovação congela a versão.
+## Geração
+A geração usa metas ativas TIME, CONTENT e ACTIVITY vinculadas a conteúdos e vigentes na semana. Metas-pai com submetas ativas são omitidas para evitar duplicação de demanda. Metas de desempenho não geram blocos automaticamente. Para metas de conteúdo/atividade, cada unidade restante equivale, de forma explícita e revisável, a 50 minutos; metas de tempo usam os minutos restantes.
 
-## Observação de entrega
-Esta etapa cria a estrutura relacional e fixa o contrato. A geração, edição, aprovação, replanejamento e testes de integração serão implementados sobre esse esquema antes de encerrar a issue.
+A ordenação usa prioridade estratégica do concurso e importância máxima dos mapeamentos CONFIRMED em versões publicadas do edital do concurso principal. O plano explica a pontuação de cada item. Cobertura de edital não é domínio; ausência de evidência não é tratada como domínio.
+
+A disponibilidade considera janelas PREFERRED/POSSIBLE, ignora PROHIBITED, exclui dias de descanso, aplica exceções de indisponibilidade e intervalos adicionais, respeita limites diário/semanal e desconta a reserva configurada. É necessário configurar limites e ao menos uma janela. A semana é distribuída em blocos de 25 ou 50 minutos.
+
+## Versionamento e integridade
+Cada geração cria uma nova versão DRAFT. A versão anterior é preservada. Somente DRAFT pode ser editado; aprovação congela itens e metadados. Ajustes validam novamente a capacidade diária e semanal. Plano e itens são sempre isolados pelo usuário autenticado.
+
+## Limitações MVP
+A geração não cria atividades reais nem sessões de estudo. O horizonte é uma semana por chamada; a geração de várias semanas, algoritmo adaptativo avançado e integração com execução ficam para etapas posteriores.
