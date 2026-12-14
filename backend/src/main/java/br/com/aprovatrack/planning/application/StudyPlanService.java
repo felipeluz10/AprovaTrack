@@ -93,7 +93,7 @@ public class StudyPlanService {
             SELECT id,week_start,week_end,version_number,status,generation_reason,previous_plan_id,buffer_percent,
               weekly_capacity_minutes,planned_minutes,generated_at,approved_at
             FROM app.study_plan WHERE owner_id=? AND id=?
-            """,r->{if(!r.next())return null;Map<String,Object> m=new HashMap<>();for(String k:List.of("id","week_start","week_end","version_number","status","generation_reason","previous_plan_id","buffer_percent","weekly_capacity_minutes","planned_minutes","generated_at","approved_at"))m.put(k,r.getObject(k));return m;},owner,id);
+            """,r->{if(!r.next())return null;Map<String,Object> m=new HashMap<>();for(String k:List.of("id","week_start","week_end","version_number","status","generation_reason","previous_plan_id","buffer_percent","weekly_capacity_minutes","planned_minutes"))m.put(k,r.getObject(k));m.put("generated_at",r.getTimestamp("generated_at"));m.put("approved_at",r.getTimestamp("approved_at"));return m;},owner,id);
         if(p==null)throw notFound("Study plan not found");
         List<Item> items=jdbc.query("""
             SELECT id,goal_id,contest_id,content_id,planned_date,planned_minutes,activity_kind,priority_score,rationale,

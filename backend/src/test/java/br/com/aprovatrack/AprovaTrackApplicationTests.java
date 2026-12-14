@@ -417,6 +417,29 @@ class AprovaTrackApplicationTests {
                 .andExpect(jsonPath("$.completionPercent").value(35.00));
         mvc.perform(get("/api/study-goals/"+studyGoalId+"/progress").session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        MvcResult firstPlanResult=mvc.perform(post("/api/study-plans/generate").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"weekStart":"2026-12-14"}
+                        """)).andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("DRAFT"))
+                .andExpect(jsonPath("$.items.length()").value(2)).andExpect(jsonPath("$.plannedMinutes").value(100)).andReturn();
+        String firstPlanJson=firstPlanResult.getResponse().getContentAsString();
+        String firstPlanId=firstPlanJson.substring(firstPlanJson.indexOf("\\"id\\":\\"")+6,firstPlanJson.indexOf("\\"",firstPlanJson.indexOf("\\"id\\":\\"")+6));
+        String firstItemId=firstPlanJson.substring(firstPlanJson.indexOf("\\"id\\":\\"")+6,firstPlanJson.indexOf("\\"",firstPlanJson.indexOf("\\"id\\":\\"")+6));
+        // A versão é aprovada e não pode mais ser alterada.
+        mvc.perform(post("/api/study-plans/"+firstPlanId+"/approve").with(csrf()).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("APPROVED"));
+        mvc.perform(put("/api/study-plans/"+firstPlanId+"/items/"+firstItemId).with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"plannedDate":"2026-12-14","plannedMinutes":25}
+                        """)).andExpect(status().isConflict());
+        MvcResult secondPlanResult=mvc.perform(post("/api/study-plans/generate").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"weekStart":"2026-12-14"}
+                        """)).andExpect(status().isCreated()).andExpect(jsonPath("$.versionNumber").value(2))
+                .andExpect(jsonPath("$.previousPlanId").value(firstPlanId)).andReturn();
+        mvc.perform(get("/api/study-plans/"+firstPlanId).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("APPROVED"))
+                .andExpect(jsonPath("$.plannedMinutes").value(100));
         mvc.perform(put("/api/study-goals/"+studyGoalId).with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"contestId":"%s","contentId":"%s","title":"Carga semanal concluída","type":"TIME",
