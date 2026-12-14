@@ -212,6 +212,70 @@ class AprovaTrackApplicationTests {
         mvc.perform(get("/api/library/materials/" + materialId).session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.title").value("Fundamentos de SQL"));
 
+
+        MvcResult contestResult = mvc.perform(post("/api/contests").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"name":"Concurso TCE-SP","organization":"Tribunal de Contas do Estado de São Paulo",
+                         "positionTitle":"Auditor de TI","examiningBoard":"FGV","sphere":"STATE",
+                         "administrativeStatus":"IN_STUDY","strategicPriority":1,"primary":true}
+                        """)).andExpect(status().isCreated()).andExpect(jsonPath("$.primary").value(true)).andReturn();
+        String contestJson=contestResult.getResponse().getContentAsString();
+        String contestId=contestJson.substring(contestJson.indexOf("\"id\":\"")+6,contestJson.indexOf("\"",contestJson.indexOf("\"id\":\"")+6));
+        MvcResult otherContestResult=mvc.perform(post("/api/contests").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"name":"Concurso Auditoria Municipal","administrativeStatus":"IN_STUDY","strategicPriority":3}
+                        """)).andExpect(status().isCreated()).andReturn();
+        String otherContestJson=otherContestResult.getResponse().getContentAsString();
+        String otherContestId=otherContestJson.substring(otherContestJson.indexOf("\"id\":\"")+6,otherContestJson.indexOf("\"",otherContestJson.indexOf("\"id\":\"")+6));
+        mvc.perform(put("/api/contests/"+otherContestId+"/primary").with(csrf()).session(session)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/contests").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(otherContestId)).andExpect(jsonPath("$[0].primary").value(true));
+        MvcResult noticeResult=mvc.perform(post("/api/contests/"+contestId+"/notices").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"title":"Edital de abertura","noticeNumber":"01/2026","publicationYear":2026}
+                        """)).andExpect(status().isCreated()).andReturn();
+        String noticeJson=noticeResult.getResponse().getContentAsString();
+        String noticeId=noticeJson.substring(noticeJson.indexOf("\"id\":\"")+6,noticeJson.indexOf("\"",noticeJson.indexOf("\"id\":\"")+6));
+        MvcResult versionOneResult=mvc.perform(post("/api/notices/"+noticeId+"/versions").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"versionLabel":"Publicação inicial","publicationDate":"2026-01-10"}
+                        """)).andExpect(status().isCreated()).andReturn();
+        String versionOneJson=versionOneResult.getResponse().getContentAsString();
+        String versionOneId=versionOneJson.substring(versionOneJson.indexOf("\"id\":\"")+6,versionOneJson.indexOf("\"",versionOneJson.indexOf("\"id\":\"")+6));
+        MvcResult itemOneResult=mvc.perform(post("/api/notice-versions/"+versionOneId+"/items").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"stableKey":"BD-01","itemType":"TOPIC","originalText":"Modelagem de dados","weight":2,"sequenceOrder":1}
+                        """)).andExpect(status().isCreated()).andReturn();
+        String itemOneJson=itemOneResult.getResponse().getContentAsString();
+        String itemOneId=itemOneJson.substring(itemOneJson.indexOf("\"id\":\"")+6,itemOneJson.indexOf("\"",itemOneJson.indexOf("\"id\":\"")+6));
+        mvc.perform(post("/api/notice-versions/"+versionOneId+"/publish").with(csrf()).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PUBLISHED"));
+        mvc.perform(put("/api/notice-versions/"+versionOneId+"/items/"+itemOneId).with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"stableKey":"BD-01","itemType":"TOPIC","originalText":"Texto alterado","weight":2,"sequenceOrder":1}
+                        """)).andExpect(status().isConflict());
+        MvcResult versionTwoResult=mvc.perform(post("/api/notices/"+noticeId+"/versions").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"versionLabel":"Retificação"}
+                        """)).andExpect(status().isCreated()).andReturn();
+        String versionTwoJson=versionTwoResult.getResponse().getContentAsString();
+        String versionTwoId=versionTwoJson.substring(versionTwoJson.indexOf("\"id\":\"")+6,versionTwoJson.indexOf("\"",versionTwoJson.indexOf("\"id\":\"")+6));
+        mvc.perform(post("/api/notice-versions/"+versionTwoId+"/items").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"stableKey":"BD-01","itemType":"TOPIC","originalText":"Modelagem de dados e normalização","weight":2,"sequenceOrder":1}
+                        """)).andExpect(status().isCreated());
+        mvc.perform(post("/api/notice-versions/"+versionTwoId+"/items").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"stableKey":"BD-02","itemType":"TOPIC","originalText":"Banco de dados NoSQL","sequenceOrder":2}
+                        """)).andExpect(status().isCreated());
+        mvc.perform(post("/api/notice-versions/"+versionTwoId+"/publish").with(csrf()).session(session))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/notice-versions/compare").param("before",versionOneId).param("after",versionTwoId).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].changeType").value("CHANGED"));
+        mvc.perform(get("/api/notice-versions/"+versionOneId+"/items").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].originalText").value("Modelagem de dados"));
+
         mvc.perform(post("/api/auth/logout").with(csrf()).session(session)).andExpect(status().isNoContent());
         mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/library/categories")).andExpect(status().isUnauthorized());
