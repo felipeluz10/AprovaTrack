@@ -16,7 +16,8 @@ import java.util.*;
 public class LearningContentService {
     public record Content(UUID id, String name, String description, Instant createdAt, Instant updatedAt) {}
     private final JdbcTemplate jdbc;
-    public LearningContentService(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final ContentDepthService depthService;
+    public LearningContentService(JdbcTemplate jdbc, ContentDepthService depthService) { this.jdbc = jdbc; this.depthService = depthService; }
 
     @Transactional(readOnly = true)
     public List<Content> list(UUID owner, int page, int size, String query) {
@@ -38,6 +39,7 @@ public class LearningContentService {
         String normalized=requiredName(name); UUID id=UUID.randomUUID(); Instant now=Instant.now();
         jdbc.update("INSERT INTO app.learning_content(id,owner_id,name,description,created_at,updated_at) VALUES (?,?,?,?,?,?)",
                 id,owner,normalized,clean(description),Timestamp.from(now),Timestamp.from(now));
+        depthService.createDefaults(owner,id);
         return get(owner,id);
     }
     @Transactional
