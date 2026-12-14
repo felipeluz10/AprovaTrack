@@ -16,4 +16,5 @@
 ## Implementação
 - [Catálogo de materiais e progresso](api/study-materials.md)
 - [Concursos e editais versionados](api/contests-and-notices.md)
+- [Mapeamento de itens do edital para conteúdos](api/notice-content-mappings.md)
 - Biblioteca: categorias, disciplinas, conteúdos reutilizáveis, associações e hierarquia acíclica.
