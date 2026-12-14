@@ -286,7 +286,7 @@ class AprovaTrackApplicationTests {
         mvc.perform(post("/api/notice-versions/"+versionOneId+"/items/"+itemOneId+"/mappings").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"contentId":"%s","status":"CONFIRMED","origin":"MANUAL"}
-                        """)).andExpect(status().isCreated());
+                        """.formatted(parentA))).andExpect(status().isCreated());
         mvc.perform(get("/api/notice-versions/"+versionOneId+"/items/"+itemOneId+"/mappings").session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
         mvc.perform(post("/api/notice-versions/"+versionOneId+"/items/"+itemOneId+"/mappings").with(csrf()).session(session)
