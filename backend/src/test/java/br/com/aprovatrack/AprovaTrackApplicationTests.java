@@ -163,6 +163,55 @@ class AprovaTrackApplicationTests {
         mvc.perform(get("/api/library/contents/" + child).session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Normalização"));
 
+
+        MvcResult materialResult = mvc.perform(post("/api/library/materials").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"title":"Fundamentos de SQL","type":"BOOK","authorOrganization":"Editora Exemplo",
+                         "description":"Livro de referência","editionVersion":"2ª edição","languageCode":"pt-BR"}
+                        """)).andExpect(status().isCreated()).andExpect(jsonPath("$.type").value("BOOK")).andReturn();
+        String materialJson = materialResult.getResponse().getContentAsString();
+        String materialId = materialJson.substring(materialJson.indexOf("\"id\":\"") + 6,
+                materialJson.indexOf("\"", materialJson.indexOf("\"id\":\"") + 6));
+        mvc.perform(put("/api/library/contents/" + child + "/materials/" + materialId).with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"role":"MAIN","sequenceOrder":1,"recommendationNote":"Leitura principal"}
+                        """)).andExpect(status().isNoContent());
+        mvc.perform(put("/api/library/contents/" + parentA + "/materials/" + materialId).with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"role":"COMPLEMENTARY","sequenceOrder":2}
+                        """)).andExpect(status().isNoContent());
+        mvc.perform(put("/api/library/depths/" + childBasicDepth + "/materials/" + materialId).with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"role":"MAIN","sequenceOrder":1}
+                        """)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/library/contents/" + child + "/materials").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].role").value("MAIN"));
+        mvc.perform(get("/api/library/contents/" + parentA + "/materials").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].role").value("COMPLEMENTARY"));
+        mvc.perform(put("/api/library/materials/" + materialId + "/progress").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"status":"IN_PROGRESS","progressPercent":35}
+                        """)).andExpect(status().isOk()).andExpect(jsonPath("$.progressPercent").value(35));
+        mvc.perform(put("/api/library/contents/" + child + "/materials/" + materialId + "/progress").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"status":"COMPLETED","progressPercent":100}
+                        """)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"));
+        mvc.perform(delete("/api/library/contents/" + child + "/materials/" + materialId).with(csrf()).session(session))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/library/contents/" + child + "/materials").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get("/api/library/contents/" + child + "/materials/" + materialId + "/progress").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"));
+        mvc.perform(get("/api/library/materials/" + materialId + "/progress").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.progressPercent").value(35));
+        mvc.perform(post("/api/library/materials/" + materialId + "/archive").with(csrf()).session(session))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/library/materials/" + materialId).session(session)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/materials/" + materialId + "/reactivate").with(csrf()).session(session))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/library/materials/" + materialId).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.title").value("Fundamentos de SQL"));
+
         mvc.perform(post("/api/auth/logout").with(csrf()).session(session)).andExpect(status().isNoContent());
         mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/library/categories")).andExpect(status().isUnauthorized());
