@@ -40,6 +40,10 @@ class AprovaTrackApplicationTests {
         assertThat(jdbcTemplate.queryForObject("SELECT 1", Integer.class)).isEqualTo(1);
     }
 
+    @Test void exposesPublicHealthEndpoint() throws Exception {
+        mvc.perform(get("/actuator/health")).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("UP"));
+    }
+
     @Test void appliesInitialFlywayMigrations() {
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='app' AND table_name='user_account'",
