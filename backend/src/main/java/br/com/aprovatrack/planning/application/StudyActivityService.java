@@ -1,0 +1,127 @@
+package br.com.aprovatrack.planning.application;
+
+import jakarta.persistence.EntityNotFoundException;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import java.sql.*;
+import java.time.*;
+import java.util.*;
+
+@Service
+public class StudyActivityService {
+    private final JdbcTemplate jdbc;
+    public StudyActivityService(JdbcTemplate jdbc){this.jdbc=jdbc;}
+
+    public record Activity(UUID id,UUID planId,UUID planItemId,UUID goalId,UUID contestId,UUID contentId,
+        String title,String activityKind,LocalDate plannedDate,int plannedMinutes,String status,
+        long activeSeconds,Instant createdAt,Instant completedAt){}
+    public record Session(UUID id,UUID activityId,String status,Instant startedAt,Instant pausedAt,Instant endedAt,long activeSeconds){}
+    public record StatusRequest(String status){}
+
+    @Transactional
+    public List<Activity> createFromApprovedPlan(UUID owner,UUID planId){
+        String status=jdbc.query("SELECT status FROM app.study_plan WHERE owner_id=? AND id=?",
+            rs->rs.next()?rs.getString(1):null,owner,planId);
+        if(status==null)throw notFound("Study plan not found");
+        if(!status.equals("APPROVED"))throw conflict("Only approved plans can create activities");
+        jdbc.update("""
+            INSERT INTO app.study_activity(id,owner_id,plan_item_id,plan_id,goal_id,contest_id,content_id,title,
+              activity_kind,planned_date,planned_minutes,status)
+            SELECT gen_random_uuid(),i.owner_id,i.id,i.plan_id,i.goal_id,i.contest_id,i.content_id,
+              COALESCE(i.content_title_snapshot,i.goal_title_snapshot,'Estudo'),i.activity_kind,i.planned_date,
+              i.planned_minutes,'PLANNED'
+            FROM app.study_plan_item i
+            WHERE i.owner_id=? AND i.plan_id=?
+            ON CONFLICT(owner_id,plan_item_id) DO NOTHING
+            """,owner,planId);
+        return list(owner,planId,null);
+    }
+
+    @Transactional(readOnly=true)
+    public List<Activity> list(UUID owner,UUID planId,String status){
+        return jdbc.query("""
+            SELECT a.id,a.plan_id,a.plan_item_id,a.goal_id,a.contest_id,a.content_id,a.title,a.activity_kind,
+              a.planned_date,a.planned_minutes,a.status,a.created_at,a.completed_at,
+              COALESCE((SELECT SUM(EXTRACT(EPOCH FROM (COALESCE(sg.ended_at,now())-sg.started_at))::bigint)
+                FROM app.study_session ss JOIN app.study_session_segment sg ON sg.session_id=ss.id AND sg.owner_id=ss.owner_id
+                WHERE ss.owner_id=a.owner_id AND ss.activity_id=a.id),0) active_seconds
+            FROM app.study_activity a WHERE a.owner_id=? AND (? IS NULL OR a.plan_id=?)
+              AND (? IS NULL OR a.status=?) ORDER BY a.planned_date,a.created_at
+            """,(rs,n)->mapActivity(rs),owner,planId,planId,status,status);
+    }
+    @Transactional(readOnly=true)
+    public Activity get(UUID owner,UUID id){
+        return list(owner,null,null).stream().filter(a->a.id().equals(id)).findFirst().orElseThrow(()->notFound("Activity not found"));
+    }
+    @Transactional
+    public Activity changeStatus(UUID owner,UUID id,String next){
+        Set<String> allowed=Set.of("PENDING","PLANNED","PARTIAL","POSTPONED","CANCELED","COMPLETED");
+        if(!allowed.contains(next))throw bad("Invalid activity status");
+        Activity a=get(owner,id);
+        if(a.status().equals("COMPLETED")||a.status().equals("CANCELED"))throw conflict("Reopen completed or canceled activities through an explicit future workflow");
+        if(jdbc.queryForObject("SELECT COUNT(*) FROM app.study_session WHERE owner_id=? AND activity_id=? AND status<>'COMPLETED'",Integer.class,owner,id)>0)
+            throw conflict("Finish or pause the active session before changing activity status");
+        jdbc.update("UPDATE app.study_activity SET status=?,completed_at=CASE WHEN ?='COMPLETED' THEN now() ELSE NULL END,updated_at=now() WHERE owner_id=? AND id=?",next,next,owner,id);
+        return get(owner,id);
+    }
+    @Transactional
+    public Session start(UUID owner,UUID activityId){
+        Activity a=get(owner,activityId);
+        if(a.status().equals("COMPLETED")||a.status().equals("CANCELED"))throw conflict("Activity is not available for study");
+        if(jdbc.queryForObject("SELECT COUNT(*) FROM app.study_session WHERE owner_id=? AND status='RUNNING'",Integer.class,owner)>0)
+            throw conflict("Another study session is already running");
+        UUID id=UUID.randomUUID();Timestamp now=Timestamp.from(Instant.now());
+        jdbc.update("INSERT INTO app.study_session(id,owner_id,activity_id,status,started_at) VALUES(?,?,?,'RUNNING',?)",id,owner,activityId,now);
+        jdbc.update("INSERT INTO app.study_session_segment(id,owner_id,session_id,started_at) VALUES(?,?,?,?)",UUID.randomUUID(),owner,id,now);
+        jdbc.update("UPDATE app.study_activity SET status='IN_PROGRESS',updated_at=now() WHERE owner_id=? AND id=?",owner,activityId);
+        return getSession(owner,id);
+    }
+    @Transactional
+    public Session pause(UUID owner,UUID id){
+        Session s=getSession(owner,id);if(!s.status().equals("RUNNING"))throw conflict("Only running sessions can be paused");
+        Timestamp now=Timestamp.from(Instant.now());
+        jdbc.update("UPDATE app.study_session_segment SET ended_at=? WHERE owner_id=? AND session_id=? AND ended_at IS NULL",now,owner,id);
+        jdbc.update("UPDATE app.study_session SET status='PAUSED',paused_at=? WHERE owner_id=? AND id=?",now,owner,id);
+        return getSession(owner,id);
+    }
+    @Transactional
+    public Session resume(UUID owner,UUID id){
+        Session s=getSession(owner,id);if(!s.status().equals("PAUSED"))throw conflict("Only paused sessions can be resumed");
+        if(jdbc.queryForObject("SELECT COUNT(*) FROM app.study_session WHERE owner_id=? AND status='RUNNING'",Integer.class,owner)>0)
+            throw conflict("Another study session is already running");
+        Timestamp now=Timestamp.from(Instant.now());
+        jdbc.update("UPDATE app.study_session SET status='RUNNING',paused_at=NULL WHERE owner_id=? AND id=?",owner,id);
+        jdbc.update("INSERT INTO app.study_session_segment(id,owner_id,session_id,started_at) VALUES(?,?,?,?)",UUID.randomUUID(),owner,id,now);
+        return getSession(owner,id);
+    }
+    @Transactional
+    public Session finish(UUID owner,UUID id){
+        Session s=getSession(owner,id);if(s.status().equals("COMPLETED"))throw conflict("Session is already completed");
+        Timestamp now=Timestamp.from(Instant.now());
+        if(s.status().equals("RUNNING"))jdbc.update("UPDATE app.study_session_segment SET ended_at=? WHERE owner_id=? AND session_id=? AND ended_at IS NULL",now,owner,id);
+        jdbc.update("UPDATE app.study_session SET status='COMPLETED',ended_at=?,paused_at=NULL WHERE owner_id=? AND id=?",now,owner,id);
+        return getSession(owner,id);
+    }
+    @Transactional(readOnly=true)
+    public Session getSession(UUID owner,UUID id){
+        return jdbc.query("""
+            SELECT s.id,s.activity_id,s.status,s.started_at,s.paused_at,s.ended_at,
+              COALESCE((SELECT SUM(EXTRACT(EPOCH FROM (COALESCE(g.ended_at,now())-g.started_at))::bigint)
+                FROM app.study_session_segment g WHERE g.owner_id=s.owner_id AND g.session_id=s.id),0) active_seconds
+            FROM app.study_session s WHERE s.owner_id=? AND s.id=?
+            """,rs->{if(!rs.next())throw notFound("Session not found");return new Session(rs.getObject(1,UUID.class),
+                rs.getObject(2,UUID.class),rs.getString(3),rs.getTimestamp(4).toInstant(),
+                rs.getTimestamp(5)==null?null:rs.getTimestamp(5).toInstant(),rs.getTimestamp(6)==null?null:rs.getTimestamp(6).toInstant(),rs.getLong(7));},owner,id);
+    }
+    private Activity mapActivity(ResultSet r)throws SQLException{return new Activity(r.getObject("id",UUID.class),r.getObject("plan_id",UUID.class),
+        r.getObject("plan_item_id",UUID.class),r.getObject("goal_id",UUID.class),r.getObject("contest_id",UUID.class),
+        r.getObject("content_id",UUID.class),r.getString("title"),r.getString("activity_kind"),r.getDate("planned_date").toLocalDate(),
+        r.getInt("planned_minutes"),r.getString("status"),r.getLong("active_seconds"),r.getTimestamp("created_at").toInstant(),
+        r.getTimestamp("completed_at")==null?null:r.getTimestamp("completed_at").toInstant());}
+    private ResponseStatusException bad(String m){return new ResponseStatusException(HttpStatus.BAD_REQUEST,m);}
+    private ResponseStatusException conflict(String m){return new ResponseStatusException(HttpStatus.CONFLICT,m);}
+    private EntityNotFoundException notFound(String m){return new EntityNotFoundException(m);}
+}
