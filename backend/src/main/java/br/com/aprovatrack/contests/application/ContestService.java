@@ -85,7 +85,7 @@ public class ContestService {
     public Notice createNotice(UUID owner,UUID contest,String title,String number,Integer year,String url,String notes){
         get(owner,contest);UUID id=UUID.randomUUID();Timestamp now=Timestamp.from(Instant.now());
         jdbc.update("INSERT INTO app.notice(id,owner_id,contest_id,title,notice_number,publication_year,source_url,notes,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-            id,owner,required(title,240,"Notice title"),clean(number),year,clean(url),clean(notes),now,now);
+            id,owner,required(title,240,"Notice title"),clean(number),year==null?null:year.shortValue(),clean(url),clean(notes),now,now);
         return getNotice(owner,id);
     }
     @Transactional(readOnly=true)
@@ -186,7 +186,7 @@ public class ContestService {
       """,this::mapItem,owner,version,id).stream().findFirst().orElseThrow(()->notFound("Notice item not found"));}
     private void ensureDraft(Version v){if(!v.status().equals("DRAFT"))throw new ResponseStatusException(HttpStatus.CONFLICT,"Published notice versions are immutable");}
     private Contest mapContest(ResultSet r,int n)throws SQLException{return new Contest(r.getObject("id",UUID.class),r.getString("name"),r.getString("organization"),r.getString("position_title"),r.getString("examining_board"),r.getString("sphere"),r.getString("location"),r.getString("administrative_status"),r.getInt("strategic_priority"),r.getBoolean("is_primary"),r.getTimestamp("created_at").toInstant(),r.getTimestamp("updated_at").toInstant());}
-    private Notice mapNotice(ResultSet r,int n)throws SQLException{return new Notice(r.getObject("id",UUID.class),r.getObject("contest_id",UUID.class),r.getString("title"),r.getString("notice_number"),(Integer)r.getObject("publication_year"),r.getString("source_url"),r.getString("notes"));}
+    private Notice mapNotice(ResultSet r,int n)throws SQLException{Number year=(Number)r.getObject("publication_year");return new Notice(r.getObject("id",UUID.class),r.getObject("contest_id",UUID.class),r.getString("title"),r.getString("notice_number"),year==null?null:year.intValue(),r.getString("source_url"),r.getString("notes"));}
     private Version mapVersion(ResultSet r,int n)throws SQLException{return new Version(r.getObject("id",UUID.class),r.getObject("notice_id",UUID.class),r.getInt("version_number"),r.getString("version_label"),r.getObject("publication_date",LocalDate.class),r.getString("source_url"),r.getString("notes"),r.getString("status"),r.getTimestamp("created_at").toInstant(),r.getTimestamp("published_at")==null?null:r.getTimestamp("published_at").toInstant());}
     private Item mapItem(ResultSet r,int n)throws SQLException{return new Item(r.getObject("id",UUID.class),r.getObject("version_id",UUID.class),r.getObject("parent_item_id",UUID.class),r.getString("stable_key"),r.getString("item_type"),r.getString("original_text"),r.getBigDecimal("weight"),r.getInt("sequence_order"));}
     private String normalize(String s,Set<String> allowed,String field){String v=s==null?"":s.trim().toUpperCase();if(!allowed.contains(v))throw bad("Unsupported "+field);return v;}
