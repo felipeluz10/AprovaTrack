@@ -322,6 +322,63 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.notices.length()").value(1));
 
 
+
+        MvcResult primaryGoalResult=mvc.perform(post("/api/profile/goals").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"title":"Auditor de TI","area":"Tecnologia","priority":1,"status":"ACTIVE","primary":true}
+                        """)).andExpect(status().isCreated()).andExpect(jsonPath("$.primary").value(true)).andReturn();
+        String primaryGoalJson=primaryGoalResult.getResponse().getContentAsString();
+        String primaryGoalId=primaryGoalJson.substring(7,primaryGoalJson.indexOf(',')-1);
+        MvcResult secondaryGoalResult=mvc.perform(post("/api/profile/goals").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"title":"Engenharia de Software","area":"Tecnologia","priority":2,"status":"ACTIVE"}
+                        """)).andExpect(status().isCreated()).andExpect(jsonPath("$.primary").value(false)).andReturn();
+        String secondaryGoalJson=secondaryGoalResult.getResponse().getContentAsString();
+        String secondaryGoalId=secondaryGoalJson.substring(7,secondaryGoalJson.indexOf(',')-1);
+        mvc.perform(put("/api/profile/goals/"+secondaryGoalId+"/primary").with(csrf()).session(session))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/profile/goals").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(secondaryGoalId)).andExpect(jsonPath("$[0].primary").value(true));
+        mvc.perform(put("/api/profile/availability").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"availabilityType":"HYBRID","weeklyMaxMinutes":1200,"dailyTargetMinutes":120,
+                         "dailyMaxMinutes":180,"bufferPercent":15}
+                        """)).andExpect(status().isOk()).andExpect(jsonPath("$.bufferPercent").value(15));
+        mvc.perform(put("/api/profile/availability").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"availabilityType":"FIXED","weeklyMaxMinutes":1200,"dailyTargetMinutes":200,
+                         "dailyMaxMinutes":180,"bufferPercent":15}
+                        """)).andExpect(status().isBadRequest());
+        MvcResult windowResult=mvc.perform(post("/api/profile/availability/windows").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"dayOfWeek":1,"startTime":"08:00:00","endTime":"10:00:00","preference":"PREFERRED"}
+                        """)).andExpect(status().isCreated()).andReturn();
+        mvc.perform(post("/api/profile/availability/windows").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"dayOfWeek":1,"startTime":"09:00:00","endTime":"11:00:00","preference":"POSSIBLE"}
+                        """)).andExpect(status().isBadRequest());
+        mvc.perform(put("/api/profile/availability/rest-days").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"dayOfWeek":7,"rest":true}
+                        """)).andExpect(status().isNoContent());
+        mvc.perform(post("/api/profile/availability/windows").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"dayOfWeek":7,"startTime":"09:00:00","endTime":"11:00:00","preference":"POSSIBLE"}
+                        """)).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/profile/availability/exceptions").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"date":"2026-12-25","type":"UNAVAILABLE","note":"Feriado"}
+                        """)).andExpect(status().isCreated());
+        mvc.perform(post("/api/profile/availability/exceptions").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"date":"2026-12-25","type":"ADDITIONAL","startTime":"10:00:00","endTime":"12:00:00"}
+                        """)).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/profile/availability/exceptions").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"date":"2026-12-26","type":"ADDITIONAL","startTime":"10:00:00","endTime":"12:00:00"}
+                        """)).andExpect(status().isCreated());
+        mvc.perform(get("/api/profile/availability/exceptions").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
         mvc.perform(post("/api/auth/logout").with(csrf()).session(session)).andExpect(status().isNoContent());
         mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/library/categories")).andExpect(status().isUnauthorized());
