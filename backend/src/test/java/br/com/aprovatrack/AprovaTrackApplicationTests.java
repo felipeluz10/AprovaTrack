@@ -113,6 +113,29 @@ class AprovaTrackApplicationTests {
         String child = childResult.getResponse().getContentAsString().substring(7,
                 childResult.getResponse().getContentAsString().indexOf(',') - 1);
 
+        MvcResult childDepthsResult = mvc.perform(get("/api/library/contents/" + child + "/depths").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(4)).andReturn();
+        String childDepthsJson = childDepthsResult.getResponse().getContentAsString();
+        String childBasicDepth = childDepthsJson.substring(childDepthsJson.indexOf("\"id\":\"") + 6,
+                childDepthsJson.indexOf("\"", childDepthsJson.indexOf("\"id\":\"") + 6));
+        MvcResult parentDepthsResult = mvc.perform(get("/api/library/contents/" + parentA + "/depths").session(session))
+                .andExpect(status().isOk()).andReturn();
+        String parentDepthsJson = parentDepthsResult.getResponse().getContentAsString();
+        String parentBasicDepth = parentDepthsJson.substring(parentDepthsJson.indexOf("\"id\":\"") + 6,
+                parentDepthsJson.indexOf("\"", parentDepthsJson.indexOf("\"id\":\"") + 6));
+        mvc.perform(post("/api/library/depths/" + childBasicDepth + "/objectives").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"description":"Explicar as três primeiras formas normais"}
+                        """)).andExpect(status().isCreated());
+        mvc.perform(get("/api/library/depths/" + childBasicDepth + "/objectives").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].description").value("Explicar as três primeiras formas normais"));
+        mvc.perform(put("/api/library/depths/" + childBasicDepth + "/prerequisites/" + parentBasicDepth)
+                .with(csrf()).session(session)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/library/depths/" + childBasicDepth + "/prerequisites").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(put("/api/library/depths/" + parentBasicDepth + "/prerequisites/" + childBasicDepth)
+                .with(csrf()).session(session)).andExpect(status().isConflict());
+
         mvc.perform(put("/api/library/disciplines/" + disciplineId + "/contents/" + child)
                 .with(csrf()).session(session)).andExpect(status().isNoContent());
         mvc.perform(get("/api/library/disciplines/" + disciplineId + "/contents").session(session))
