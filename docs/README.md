@@ -18,4 +18,5 @@
 - [Concursos e editais versionados](api/contests-and-notices.md)
 - [Mapeamento de itens do edital para conteúdos](api/notice-content-mappings.md)
 - [Cobertura ponderada do edital](api/notice-coverage.md)
+- [Objetivos profissionais e disponibilidade](api/professional-profile-and-availability.md)
 - Biblioteca: categorias, disciplinas, conteúdos reutilizáveis, associações e hierarquia acíclica.
