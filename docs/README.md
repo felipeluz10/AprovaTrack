@@ -19,4 +19,5 @@
 - [Mapeamento de itens do edital para conteúdos](api/notice-content-mappings.md)
 - [Cobertura ponderada do edital](api/notice-coverage.md)
 - [Objetivos profissionais e disponibilidade](api/professional-profile-and-availability.md)
+- [Metas de estudo e histórico de progresso](api/study-goals.md)
 - Biblioteca: categorias, disciplinas, conteúdos reutilizáveis, associações e hierarquia acíclica.
