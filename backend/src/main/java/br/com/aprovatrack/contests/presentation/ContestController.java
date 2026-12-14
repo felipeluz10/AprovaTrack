@@ -24,7 +24,7 @@ public class ContestController {
     public ContestController(ContestService service){this.service=service;}
     public record ContestRequest(@NotBlank @Size(max=240) String name,@Size(max=180) String organization,
         @Size(max=180) String positionTitle,@Size(max=180) String examiningBoard,@Size(max=40) String sphere,
-        @Size(max=180) String location,String administrativeStatus,Integer strategicPriority,boolean primary){}
+        @Size(max=180) String location,String administrativeStatus,Integer strategicPriority,Boolean primary){}
     public record ContestUpdateRequest(@NotBlank @Size(max=240) String name,@Size(max=180) String organization,
         @Size(max=180) String positionTitle,@Size(max=180) String examiningBoard,@Size(max=40) String sphere,
         @Size(max=180) String location,@NotBlank String administrativeStatus,Integer strategicPriority){}
@@ -47,7 +47,7 @@ public class ContestController {
     private VersionResponse response(ContestService.Version v){return new VersionResponse(v.id(),v.noticeId(),v.versionNumber(),v.versionLabel(),v.publicationDate(),v.sourceUrl(),v.notes(),v.status(),v.createdAt(),v.publishedAt());}
     private ItemResponse response(ContestService.Item i){return new ItemResponse(i.id(),i.versionId(),i.parentItemId(),i.stableKey(),i.itemType(),i.originalText(),i.weight(),i.sequenceOrder());}
     @GetMapping("/contests") public List<ContestResponse> contests(@AuthenticationPrincipal IdentityPrincipal u,@RequestParam(defaultValue="false") boolean includeArchived){return service.list(u.userId(),includeArchived).stream().map(this::response).toList();}
-    @PostMapping("/contests") public ResponseEntity<ContestResponse> create(@AuthenticationPrincipal IdentityPrincipal u,@Valid @RequestBody ContestRequest b){return ResponseEntity.status(HttpStatus.CREATED).body(response(service.create(u.userId(),b.name(),b.organization(),b.positionTitle(),b.examiningBoard(),b.sphere(),b.location(),b.administrativeStatus(),b.strategicPriority(),b.primary())));}
+    @PostMapping("/contests") public ResponseEntity<ContestResponse> create(@AuthenticationPrincipal IdentityPrincipal u,@Valid @RequestBody ContestRequest b){return ResponseEntity.status(HttpStatus.CREATED).body(response(service.create(u.userId(),b.name(),b.organization(),b.positionTitle(),b.examiningBoard(),b.sphere(),b.location(),b.administrativeStatus(),b.strategicPriority(),Boolean.TRUE.equals(b.primary()))));}
     @GetMapping("/contests/{id}") public ContestResponse get(@AuthenticationPrincipal IdentityPrincipal u,@PathVariable UUID id){return response(service.get(u.userId(),id));}
     @PutMapping("/contests/{id}") public ContestResponse update(@AuthenticationPrincipal IdentityPrincipal u,@PathVariable UUID id,@Valid @RequestBody ContestUpdateRequest b){return response(service.update(u.userId(),id,b.name(),b.organization(),b.positionTitle(),b.examiningBoard(),b.sphere(),b.location(),b.administrativeStatus(),b.strategicPriority()));}
     @PutMapping("/contests/{id}/primary") public ResponseEntity<Void> primary(@AuthenticationPrincipal IdentityPrincipal u,@PathVariable UUID id){service.setPrimary(u.userId(),id);return ResponseEntity.noContent().build();}
