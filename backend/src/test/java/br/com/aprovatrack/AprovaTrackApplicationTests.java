@@ -424,7 +424,7 @@ class AprovaTrackApplicationTests {
                 .andExpect(jsonPath("$.items.length()").value(2)).andExpect(jsonPath("$.plannedMinutes").value(100)).andReturn();
         String firstPlanJson=firstPlanResult.getResponse().getContentAsString();
         String firstPlanId=firstPlanJson.substring(firstPlanJson.indexOf("\\"id\\":\\"")+6,firstPlanJson.indexOf("\\"",firstPlanJson.indexOf("\\"id\\":\\"")+6));
-        String firstItemId=firstPlanJson.substring(firstPlanJson.indexOf("\\"id\\":\\"")+6,firstPlanJson.indexOf("\\"",firstPlanJson.indexOf("\\"id\\":\\"")+6));
+        int firstItemStart=firstPlanJson.indexOf("\\"items\\":[{\\"id\\":\\"")+15;\n        String firstItemId=firstPlanJson.substring(firstItemStart,firstPlanJson.indexOf("\\"",firstItemStart));
         // A versão é aprovada e não pode mais ser alterada.
         mvc.perform(post("/api/study-plans/"+firstPlanId+"/approve").with(csrf()).session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("APPROVED"));
