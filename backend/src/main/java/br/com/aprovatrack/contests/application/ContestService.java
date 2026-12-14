@@ -85,7 +85,7 @@ public class ContestService {
     public Notice createNotice(UUID owner,UUID contest,String title,String number,Integer year,String url,String notes){
         get(owner,contest);UUID id=UUID.randomUUID();Timestamp now=Timestamp.from(Instant.now());
         jdbc.update("INSERT INTO app.notice(id,owner_id,contest_id,title,notice_number,publication_year,source_url,notes,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
-            id,owner,required(title,240,"Notice title"),clean(number),year==null?null:year.shortValue(),clean(url),clean(notes),now,now);
+            id,owner,contest,required(title,240,"Notice title"),clean(number),year==null?null:year.shortValue(),clean(url),clean(notes),now,now);
         return getNotice(owner,id);
     }
     @Transactional(readOnly=true)
