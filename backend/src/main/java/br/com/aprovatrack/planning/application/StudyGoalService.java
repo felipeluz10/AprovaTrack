@@ -35,11 +35,11 @@ public class StudyGoalService {
         return jdbc.query(select()+"""
           WHERE g.owner_id=? AND g.archived_at IS NULL AND (? IS NULL OR g.status=?)
             AND (? IS NULL OR g.contest_id=?) AND (? IS NULL OR g.discipline_id=?) AND (? IS NULL OR g.content_id=?)
-          ORDER BY g.start_date,g.created_at,g.title
+          GROUP BY g.id ORDER BY g.start_date,g.created_at,g.title
           """,this::map,owner,s,s,contest,contest,discipline,discipline,content,content);
     }
     @Transactional(readOnly=true)
-    public Goal get(UUID owner,UUID id){return jdbc.query(select()+" WHERE g.owner_id=? AND g.id=? AND g.archived_at IS NULL",this::map,owner,id)
+    public Goal get(UUID owner,UUID id){return jdbc.query(select()+" WHERE g.owner_id=? AND g.id=? AND g.archived_at IS NULL GROUP BY g.id",this::map,owner,id)
         .stream().findFirst().orElseThrow(()->notFound("Study goal not found"));}
     @Transactional
     public Goal create(UUID owner,UUID parent,UUID contest,UUID discipline,UUID content,String title,String description,
@@ -73,7 +73,7 @@ public class StudyGoalService {
     @Transactional
     public void archive(UUID owner,UUID id){get(owner,id);jdbc.update("UPDATE app.study_goal SET archived_at=now(),updated_at=now() WHERE owner_id=? AND id=?",owner,id);}
     @Transactional(readOnly=true)
-    public List<Goal> children(UUID owner,UUID id){get(owner,id);return jdbc.query(select()+" WHERE g.owner_id=? AND g.parent_goal_id=? AND g.archived_at IS NULL ORDER BY g.start_date,g.title",this::map,owner,id);}
+    public List<Goal> children(UUID owner,UUID id){get(owner,id);return jdbc.query(select()+" WHERE g.owner_id=? AND g.parent_goal_id=? AND g.archived_at IS NULL GROUP BY g.id ORDER BY g.start_date,g.title",this::map,owner,id);}
     @Transactional
     public Progress addProgress(UUID owner,UUID goal,BigDecimal value,String note,Instant measuredAt){
         Goal g=get(owner,goal);if(!g.status().equals("ACTIVE"))throw bad("Only active goals accept progress measurements");
@@ -101,7 +101,7 @@ public class StudyGoalService {
         COALESCE((SELECT p2.measured_value FROM app.study_goal_progress p2 WHERE p2.owner_id=g.owner_id AND p2.goal_id=g.id
           ORDER BY p2.measured_at DESC,p2.id DESC LIMIT 1),0) AS latest_progress
       FROM app.study_goal g LEFT JOIN app.study_goal_progress p ON p.goal_id=g.id AND p.owner_id=g.owner_id
-      """+" GROUP BY g.id";}
+      """;}
     private Goal map(ResultSet r,int n)throws SQLException{
         BigDecimal current=r.getString("goal_type").equals("PERFORMANCE")?r.getBigDecimal("latest_progress"):r.getBigDecimal("summed_progress");
         BigDecimal percent=current.multiply(BigDecimal.valueOf(100)).divide(r.getBigDecimal("target_value"),2,java.math.RoundingMode.HALF_UP);
