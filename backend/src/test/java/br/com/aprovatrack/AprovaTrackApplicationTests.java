@@ -398,7 +398,7 @@ class AprovaTrackApplicationTests {
         String subGoalId=subGoalJson.substring(7,subGoalJson.indexOf(',')-1);
         mvc.perform(get("/api/study-goals/"+studyGoalId+"/children").session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
-        mvc.perform(get("/api/study-goals").param("contestId",contestId).param("status","ACTIVE").session(session))
+        mvc.perform(get("/api/study-goals").param("status","ACTIVE").session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
         mvc.perform(post("/api/study-goals/"+studyGoalId+"/progress").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
