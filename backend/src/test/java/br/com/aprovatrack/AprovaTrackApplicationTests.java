@@ -265,15 +265,15 @@ class AprovaTrackApplicationTests {
                         {"stableKey":"BD-01","itemType":"TOPIC","originalText":"Modelagem de dados e normalização","weight":2,"sequenceOrder":1}
                         """)).andExpect(status().isCreated()).andReturn();
         String versionTwoItemOneJson=versionTwoItemOneResult.getResponse().getContentAsString();
-        String versionTwoItemOneId=versionTwoItemOneJson.substring(versionTwoItemOneJson.indexOf("\\"id\\":\\"")+6,
-                versionTwoItemOneJson.indexOf("\\"",versionTwoItemOneJson.indexOf("\\"id\\":\\"")+6));
+        String versionTwoItemOneId=versionTwoItemOneJson.substring(versionTwoItemOneJson.indexOf("\\\"id\\\":\\\"")+6,
+                versionTwoItemOneJson.indexOf("\\\"",versionTwoItemOneJson.indexOf("\\\"id\\\":\\\"")+6));
         MvcResult versionTwoItemTwoResult=mvc.perform(post("/api/notice-versions/"+versionTwoId+"/items").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"stableKey":"BD-02","itemType":"TOPIC","originalText":"Banco de dados NoSQL","sequenceOrder":2}
                         """)).andExpect(status().isCreated()).andReturn();
         String versionTwoItemTwoJson=versionTwoItemTwoResult.getResponse().getContentAsString();
-        String itemTwoId=versionTwoItemTwoJson.substring(versionTwoItemTwoJson.indexOf("\\"id\\":\\"")+6,
-                versionTwoItemTwoJson.indexOf("\\"",versionTwoItemTwoJson.indexOf("\\"id\\":\\"")+6));
+        String itemTwoId=versionTwoItemTwoJson.substring(versionTwoItemTwoJson.indexOf("\\\"id\\\":\\\"")+6,
+                versionTwoItemTwoJson.indexOf("\\\"",versionTwoItemTwoJson.indexOf("\\\"id\\\":\\\"")+6));
         mvc.perform(post("/api/notice-versions/"+versionTwoId+"/publish").with(csrf()).session(session))
                 .andExpect(status().isOk());
         mvc.perform(get("/api/notice-versions/compare").param("before",versionOneId).param("after",versionTwoId).session(session))
