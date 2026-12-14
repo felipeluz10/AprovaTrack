@@ -33,8 +33,10 @@ public class StudyGoalService {
     public List<Goal> list(UUID owner,String status,UUID contest,UUID discipline,UUID content){
         String s=status==null||status.isBlank()?null:normalize(status,STATUSES,"goal status");
         return jdbc.query(select()+"""
-          WHERE g.owner_id=? AND g.archived_at IS NULL AND (? IS NULL OR g.status=?)
-            AND (? IS NULL OR g.contest_id=?) AND (? IS NULL OR g.discipline_id=?) AND (? IS NULL OR g.content_id=?)
+          WHERE g.owner_id=? AND g.archived_at IS NULL AND (CAST(? AS VARCHAR) IS NULL OR g.status=?)
+            AND (CAST(? AS UUID) IS NULL OR g.contest_id=CAST(? AS UUID))
+            AND (CAST(? AS UUID) IS NULL OR g.discipline_id=CAST(? AS UUID))
+            AND (CAST(? AS UUID) IS NULL OR g.content_id=CAST(? AS UUID))
           GROUP BY g.id ORDER BY g.start_date,g.created_at,g.title
           """,this::map,owner,s,s,contest,contest,discipline,discipline,content,content);
     }
