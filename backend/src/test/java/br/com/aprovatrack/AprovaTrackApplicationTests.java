@@ -126,7 +126,7 @@ class AprovaTrackApplicationTests {
         mvc.perform(post("/api/library/depths/" + childBasicDepth + "/objectives").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"description":"Explicar as três primeiras formas normais"}
-                        """)).andExpect(status().isCreated());
+                        """.formatted(parentA))).andExpect(status().isCreated());
         mvc.perform(get("/api/library/depths/" + childBasicDepth + "/objectives").session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].description").value("Explicar as três primeiras formas normais"));
         mvc.perform(put("/api/library/depths/" + childBasicDepth + "/prerequisites/" + parentBasicDepth)
@@ -278,26 +278,26 @@ class AprovaTrackApplicationTests {
 
         MvcResult mappingResult=mvc.perform(post("/api/notice-versions/"+versionOneId+"/items/"+itemOneId+"/mappings").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
-                        {"contentId":""+child+"","requiredDepthId":""+childBasicDepth+"","importanceWeight":1.5,
+                        {"contentId":"%s","requiredDepthId":"%s","importanceWeight":1.5,
                          "status":"CONFIRMED","origin":"MANUAL","confidence":0.95,"notes":"Mapeamento validado"}
-                        """)).andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("CONFIRMED")).andReturn();
+                        """.formatted(child,childBasicDepth))).andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("CONFIRMED")).andReturn();
         String mappingJson=mappingResult.getResponse().getContentAsString();
         String mappingId=mappingJson.substring(mappingJson.indexOf("\"id\":\"")+6,mappingJson.indexOf("\"",mappingJson.indexOf("\"id\":\"")+6));
         mvc.perform(post("/api/notice-versions/"+versionOneId+"/items/"+itemOneId+"/mappings").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
-                        {"contentId":""+parentA+"","status":"CONFIRMED","origin":"MANUAL"}
+                        {"contentId":"%s","status":"CONFIRMED","origin":"MANUAL"}
                         """)).andExpect(status().isCreated());
         mvc.perform(get("/api/notice-versions/"+versionOneId+"/items/"+itemOneId+"/mappings").session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
         mvc.perform(post("/api/notice-versions/"+versionOneId+"/items/"+itemOneId+"/mappings").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
-                        {"contentId":""+child+"","requiredDepthId":""+parentBasicDepth+"","status":"CONFIRMED","origin":"MANUAL"}
-                        """)).andExpect(status().isBadRequest());
+                        {"contentId":"%s","requiredDepthId":"%s","status":"CONFIRMED","origin":"MANUAL"}
+                        """.formatted(child,parentBasicDepth))).andExpect(status().isBadRequest());
         mvc.perform(put("/api/notice-mappings/"+mappingId).with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
-                        {"contentId":""+child+"","requiredDepthId":""+childBasicDepth+"","importanceWeight":2,
+                        {"contentId":"%s","requiredDepthId":"%s","importanceWeight":2,
                          "status":"REJECTED","origin":"MANUAL","confidence":0.8,"notes":"Revisar posteriormente"}
-                        """)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REJECTED"));
+                        """.formatted(child,childBasicDepth))).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REJECTED"));
         mvc.perform(get("/api/contents/"+child+"/notice-mappings").session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
         mvc.perform(delete("/api/notice-mappings/"+mappingId).with(csrf()).session(session)).andExpect(status().isNoContent());
