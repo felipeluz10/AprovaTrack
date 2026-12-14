@@ -93,14 +93,14 @@ public class StudyPlanService {
             SELECT id,week_start,week_end,version_number,status,generation_reason,previous_plan_id,buffer_percent,
               weekly_capacity_minutes,planned_minutes,generated_at,approved_at
             FROM app.study_plan WHERE owner_id=? AND id=?
-            """,r->{if(!r.next())return null;Map<String,Object> m=new HashMap<>();for(String k:List.of("id","week_start","week_end","version_number","status","generation_reason","previous_plan_id","buffer_percent","weekly_capacity_minutes","planned_minutes"))m.put(k,r.getObject(k));m.put("generated_at",r.getTimestamp("generated_at"));m.put("approved_at",r.getTimestamp("approved_at"));return m;},owner,id);
+            """,r->{if(!r.next())return null;Map<String,Object> m=new HashMap<>();for(String k:List.of("id","week_start","week_end","version_number","status","generation_reason","previous_plan_id","buffer_percent","weekly_capacity_minutes","planned_minutes"))m.put(k, k.equals("week_start") || k.equals("week_end") ? r.getDate(k).toLocalDate() : r.getObject(k));m.put("generated_at",r.getTimestamp("generated_at"));m.put("approved_at",r.getTimestamp("approved_at"));return m;},owner,id);
         if(p==null)throw notFound("Study plan not found");
         List<Item> items=jdbc.query("""
             SELECT id,goal_id,contest_id,content_id,planned_date,planned_minutes,activity_kind,priority_score,rationale,
               sequence_order,goal_title_snapshot,content_title_snapshot,contest_name_snapshot
             FROM app.study_plan_item WHERE owner_id=? AND plan_id=? ORDER BY planned_date,sequence_order,id
             """,(r,n)->new Item(r.getObject("id",UUID.class),r.getObject("goal_id",UUID.class),r.getObject("contest_id",UUID.class),
-                r.getObject("content_id",UUID.class),r.getObject("planned_date",LocalDate.class),r.getInt("planned_minutes"),
+                r.getObject("content_id",UUID.class),r.getDate("planned_date").toLocalDate(),r.getInt("planned_minutes"),
                 r.getString("activity_kind"),r.getBigDecimal("priority_score"),r.getString("rationale"),r.getInt("sequence_order"),
                 r.getString("goal_title_snapshot"),r.getString("content_title_snapshot"),r.getString("contest_name_snapshot")),owner,id);
         Timestamp approved=(Timestamp)p.get("approved_at");
