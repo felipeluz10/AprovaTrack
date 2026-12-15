@@ -437,14 +437,14 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2)).andReturn();
         String activitiesJson=activitiesResult.getResponse().getContentAsString();
         int activityIdStart=activitiesJson.indexOf("id")+5;
-        String activityId=activitiesJson.substring(activityIdStart,activitiesJson.indexOf(",",activityIdStart)).replace("\\\"","");
+        String activityId=activitiesJson.substring(activityIdStart,activitiesJson.indexOf("\\"",activityIdStart));
         mvc.perform(post("/api/study-plans/"+firstPlanId+"/activities").with(csrf()).session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
         MvcResult sessionResult=mvc.perform(post("/api/activities/"+activityId+"/sessions").with(csrf()).session(session))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("RUNNING")).andReturn();
         String sessionJson=sessionResult.getResponse().getContentAsString();
         int sessionIdStart=sessionJson.indexOf("id")+5;
-        String sessionId=sessionJson.substring(sessionIdStart,sessionJson.indexOf(",",sessionIdStart)).replace("\\\"","");
+        String sessionId=sessionJson.substring(sessionIdStart,sessionJson.indexOf("\\"",sessionIdStart));
         mvc.perform(post("/api/activities/"+activityId+"/sessions").with(csrf()).session(session))
                 .andExpect(status().isConflict());
         mvc.perform(post("/api/study-sessions/"+sessionId+"/pause").with(csrf()).session(session))
