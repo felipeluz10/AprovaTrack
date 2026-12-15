@@ -116,6 +116,16 @@ public class StudyActivityService {
                 rs.getObject(2,UUID.class),rs.getString(3),rs.getTimestamp(4).toInstant(),
                 rs.getTimestamp(5)==null?null:rs.getTimestamp(5).toInstant(),rs.getTimestamp(6)==null?null:rs.getTimestamp(6).toInstant(),rs.getLong(7));},owner,id);
     }
+    @Transactional(readOnly=true)
+    public Session getCurrentSession(UUID owner,UUID activityId){
+        get(owner,activityId);
+        UUID sessionId=jdbc.query("""
+            SELECT id FROM app.study_session
+            WHERE owner_id=? AND activity_id=? AND status IN ('RUNNING','PAUSED')
+            ORDER BY started_at DESC LIMIT 1
+            """,rs->rs.next()?rs.getObject(1,UUID.class):null,owner,activityId);
+        return sessionId==null?null:getSession(owner,sessionId);
+    }
     private Activity mapActivity(ResultSet r)throws SQLException{return new Activity(r.getObject("id",UUID.class),r.getObject("plan_id",UUID.class),
         r.getObject("plan_item_id",UUID.class),r.getObject("goal_id",UUID.class),r.getObject("contest_id",UUID.class),
         r.getObject("content_id",UUID.class),r.getObject("review_id",UUID.class),r.getString("title"),r.getString("activity_kind"),r.getDate("planned_date").toLocalDate(),
