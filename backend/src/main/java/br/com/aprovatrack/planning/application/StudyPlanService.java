@@ -17,7 +17,7 @@ public class StudyPlanService {
     private final JdbcTemplate jdbc;
     public StudyPlanService(JdbcTemplate jdbc){this.jdbc=jdbc;}
 
-    public record Item(UUID id,UUID goalId,UUID contestId,UUID contentId,LocalDate plannedDate,int plannedMinutes,
+    public record Item(UUID id,UUID goalId,UUID contestId,UUID contentId,UUID reviewId,LocalDate plannedDate,int plannedMinutes,
         String activityKind,BigDecimal priorityScore,String rationale,int sequenceOrder,String goalTitle,String contentTitle,String contestName){}
     public record Plan(UUID id,LocalDate weekStart,LocalDate weekEnd,int versionNumber,String status,String generationReason,
         UUID previousPlanId,int bufferPercent,int weeklyCapacityMinutes,int plannedMinutes,Instant generatedAt,Instant approvedAt,List<Item> items){}
@@ -77,6 +77,61 @@ public class StudyPlanService {
                 if(!allocated)break;
             }
         }
+        // Revisões pendentes entram como blocos de 25 minutos, preservando o vínculo original.
+        List<Map<String,Object>> reviews=jdbc.query("""
+            SELECT r.id,r.content_id,r.due_date,c.name content_name,
+              COALESCE(source.contest_id,(SELECT sg.contest_id FROM app.study_goal sg
+                WHERE sg.owner_id=r.owner_id AND sg.content_id=r.content_id AND sg.status='ACTIVE'
+                ORDER BY sg.created_at LIMIT 1)) contest_id,
+              COALESCE(co.name,'') contest_name,COALESCE(co.strategic_priority,3) contest_priority,
+              COALESCE((SELECT MAX(COALESCE(m.importance_weight,ni.weight,1))
+                FROM app.notice_item_content_mapping m
+                JOIN app.notice_item ni ON ni.id=m.notice_item_id AND ni.version_id=m.notice_version_id AND ni.owner_id=m.owner_id
+                JOIN app.notice_version nv ON nv.id=m.notice_version_id AND nv.owner_id=m.owner_id AND nv.status='PUBLISHED'
+                JOIN app.notice n ON n.id=nv.notice_id AND n.owner_id=nv.owner_id
+                JOIN app.contest pc ON pc.id=n.contest_id AND pc.owner_id=n.owner_id AND pc.is_primary=TRUE
+                WHERE m.owner_id=r.owner_id AND m.content_id=r.content_id AND m.mapping_status='CONFIRMED'),1) importance
+            FROM app.study_review r
+            JOIN app.learning_content c ON c.id=r.content_id AND c.owner_id=r.owner_id
+            LEFT JOIN app.study_activity source ON source.id=r.source_activity_id AND source.owner_id=r.owner_id
+            LEFT JOIN app.contest co ON co.id=COALESCE(source.contest_id,(SELECT sg.contest_id FROM app.study_goal sg
+                WHERE sg.owner_id=r.owner_id AND sg.content_id=r.content_id AND sg.status='ACTIVE'
+                ORDER BY sg.created_at LIMIT 1)) AND co.owner_id=r.owner_id
+            WHERE r.owner_id=? AND r.status IN ('PENDING','POSTPONED') AND r.due_date<=?
+              AND NOT EXISTS (SELECT 1 FROM app.study_plan_item pi
+                JOIN app.study_plan pp ON pp.id=pi.plan_id AND pp.owner_id=pi.owner_id
+                WHERE pi.owner_id=r.owner_id AND pi.review_id=r.id AND pp.status='APPROVED')
+              AND NOT EXISTS (SELECT 1 FROM app.study_activity sa
+                WHERE sa.owner_id=r.owner_id AND sa.review_id=r.id)
+            ORDER BY r.due_date,contest_priority DESC,importance DESC,r.created_at
+            """,(rs,n)->{
+                Map<String,Object> m=new HashMap<>();
+                m.put("id",rs.getObject("id",UUID.class));m.put("contentId",rs.getObject("content_id",UUID.class));
+                m.put("dueDate",rs.getObject("due_date",LocalDate.class));m.put("title",rs.getString("content_name"));
+                m.put("contestId",rs.getObject("contest_id",UUID.class));m.put("contestName",rs.getString("contest_name"));
+                m.put("priority",rs.getInt("contest_priority")*20+rs.getBigDecimal("importance").doubleValue()*10);
+                return m;
+            },owner,weekStart.plusDays(6));
+        for(Map<String,Object> review:reviews){
+            if(weeklyRemaining<25)break;
+            LocalDate due=(LocalDate)review.get("dueDate");
+            LocalDate day=due.isBefore(weekStart)?weekStart:due;
+            if(day.isAfter(weekStart.plusDays(6)))continue;
+            int dayRemaining=availability.dailyCapacity().getOrDefault(day,0)-used.getOrDefault(day,0);
+            if(dayRemaining<25)continue;
+            int sequence=order.merge(day,1,Integer::sum)-1;
+            String rationale="Revisão "+(due.isBefore(weekStart)?"vencida":"agendada")+" para "+due+
+                "; prioridade estratégica e importância do edital consideradas. Bloco de 25 minutos.";
+            jdbc.update("""
+                INSERT INTO app.study_plan_item(id,owner_id,plan_id,goal_id,contest_id,content_id,review_id,
+                  planned_date,planned_minutes,activity_kind,priority_score,rationale,sequence_order,
+                  goal_title_snapshot,content_title_snapshot,contest_name_snapshot,created_at)
+                VALUES(?,?,?,NULL,?,?,?, ?,25,'REVIEW',?,?,?,NULL,?,?,now())
+                """,UUID.randomUUID(),owner,planId,review.get("contestId"),review.get("contentId"),review.get("id"),
+                day,BigDecimal.valueOf((double)review.get("priority")+Math.max(0,7L*ChronoUnit.DAYS.between(due,weekStart))),
+                rationale,sequence,review.get("title"),review.get("contestName"));
+            weeklyRemaining-=25;total+=25;used.merge(day,25,Integer::sum);
+        }
         jdbc.update("UPDATE app.study_plan SET planned_minutes=? WHERE owner_id=? AND id=?",total,owner,planId);
         return get(owner,planId);
     }
@@ -96,11 +151,11 @@ public class StudyPlanService {
             """,r->{if(!r.next())return null;Map<String,Object> m=new HashMap<>();for(String k:List.of("id","week_start","week_end","version_number","status","generation_reason","previous_plan_id","buffer_percent","weekly_capacity_minutes","planned_minutes"))m.put(k, k.equals("week_start") || k.equals("week_end") ? r.getDate(k).toLocalDate() : r.getObject(k));m.put("generated_at",r.getTimestamp("generated_at"));m.put("approved_at",r.getTimestamp("approved_at"));return m;},owner,id);
         if(p==null)throw notFound("Study plan not found");
         List<Item> items=jdbc.query("""
-            SELECT id,goal_id,contest_id,content_id,planned_date,planned_minutes,activity_kind,priority_score,rationale,
+            SELECT id,goal_id,contest_id,content_id,review_id,planned_date,planned_minutes,activity_kind,priority_score,rationale,
               sequence_order,goal_title_snapshot,content_title_snapshot,contest_name_snapshot
             FROM app.study_plan_item WHERE owner_id=? AND plan_id=? ORDER BY planned_date,sequence_order,id
             """,(r,n)->new Item(r.getObject("id",UUID.class),r.getObject("goal_id",UUID.class),r.getObject("contest_id",UUID.class),
-                r.getObject("content_id",UUID.class),r.getDate("planned_date").toLocalDate(),r.getInt("planned_minutes"),
+                r.getObject("content_id",UUID.class),r.getObject("review_id",UUID.class),r.getDate("planned_date").toLocalDate(),r.getInt("planned_minutes"),
                 r.getString("activity_kind"),r.getBigDecimal("priority_score"),r.getString("rationale"),r.getInt("sequence_order"),
                 r.getString("goal_title_snapshot"),r.getString("content_title_snapshot"),r.getString("contest_name_snapshot")),owner,id);
         Timestamp approved=(Timestamp)p.get("approved_at");

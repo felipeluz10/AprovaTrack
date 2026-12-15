@@ -15,7 +15,7 @@ public class StudyActivityService {
     private final JdbcTemplate jdbc;
     public StudyActivityService(JdbcTemplate jdbc){this.jdbc=jdbc;}
 
-    public record Activity(UUID id,UUID planId,UUID planItemId,UUID goalId,UUID contestId,UUID contentId,
+    public record Activity(UUID id,UUID planId,UUID planItemId,UUID goalId,UUID contestId,UUID contentId,UUID reviewId,
         String title,String activityKind,LocalDate plannedDate,int plannedMinutes,String status,
         long activeSeconds,Instant createdAt,Instant completedAt){}
     public record Session(UUID id,UUID activityId,String status,Instant startedAt,Instant pausedAt,Instant endedAt,long activeSeconds){}
@@ -28,9 +28,9 @@ public class StudyActivityService {
         if(status==null)throw notFound("Study plan not found");
         if(!status.equals("APPROVED"))throw conflict("Only approved plans can create activities");
         jdbc.update("""
-            INSERT INTO app.study_activity(id,owner_id,plan_item_id,plan_id,goal_id,contest_id,content_id,title,
+            INSERT INTO app.study_activity(id,owner_id,plan_item_id,plan_id,goal_id,contest_id,content_id,review_id,title,
               activity_kind,planned_date,planned_minutes,status)
-            SELECT gen_random_uuid(),i.owner_id,i.id,i.plan_id,i.goal_id,i.contest_id,i.content_id,
+            SELECT gen_random_uuid(),i.owner_id,i.id,i.plan_id,i.goal_id,i.contest_id,i.content_id,i.review_id,
               COALESCE(i.content_title_snapshot,i.goal_title_snapshot,'Estudo'),i.activity_kind,i.planned_date,
               i.planned_minutes,'PLANNED'
             FROM app.study_plan_item i
@@ -44,7 +44,7 @@ public class StudyActivityService {
     public List<Activity> list(UUID owner,UUID planId,String status){
         return jdbc.query("""
             SELECT a.id,a.plan_id,a.plan_item_id,a.goal_id,a.contest_id,a.content_id,a.title,a.activity_kind,
-              a.planned_date,a.planned_minutes,a.status,a.created_at,a.completed_at,
+              a.planned_date,a.planned_minutes,a.status,a.created_at,a.completed_at,a.review_id,
               COALESCE((SELECT SUM(EXTRACT(EPOCH FROM (COALESCE(sg.ended_at,now())-sg.started_at))::bigint)
                 FROM app.study_session ss JOIN app.study_session_segment sg ON sg.session_id=ss.id AND sg.owner_id=ss.owner_id
                 WHERE ss.owner_id=a.owner_id AND ss.activity_id=a.id),0) active_seconds
@@ -118,7 +118,7 @@ public class StudyActivityService {
     }
     private Activity mapActivity(ResultSet r)throws SQLException{return new Activity(r.getObject("id",UUID.class),r.getObject("plan_id",UUID.class),
         r.getObject("plan_item_id",UUID.class),r.getObject("goal_id",UUID.class),r.getObject("contest_id",UUID.class),
-        r.getObject("content_id",UUID.class),r.getString("title"),r.getString("activity_kind"),r.getDate("planned_date").toLocalDate(),
+        r.getObject("content_id",UUID.class),r.getObject("review_id",UUID.class),r.getString("title"),r.getString("activity_kind"),r.getDate("planned_date").toLocalDate(),
         r.getInt("planned_minutes"),r.getString("status"),r.getLong("active_seconds"),r.getTimestamp("created_at").toInstant(),
         r.getTimestamp("completed_at")==null?null:r.getTimestamp("completed_at").toInstant());}
     private ResponseStatusException bad(String m){return new ResponseStatusException(HttpStatus.BAD_REQUEST,m);}
