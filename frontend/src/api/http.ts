@@ -20,13 +20,18 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`${baseUrl}${path}`, {
     ...init, method, headers, credentials: 'include',
   })
-  if (response.status === 401) {
-    const error = new Error('Sua sessão expirou. Entre novamente.') as Error & { status: number }
-    error.status = 401
-    throw error
-  }
   if (!response.ok) {
     const body = await response.json().catch(() => null) as { detail?: string; message?: string } | null
+    if (response.status === 401) {
+      const message = path === '/api/auth/login'
+        ? 'E-mail ou senha inválidos. Confira suas credenciais.'
+        : path === '/api/auth/me'
+          ? 'Não há uma sessão autenticada.'
+          : 'Sua sessão expirou. Entre novamente.'
+      const error = new Error(body?.detail ?? body?.message ?? message) as Error & { status: number }
+      error.status = 401
+      throw error
+    }
     throw new Error(body?.detail ?? body?.message ?? `Falha na API (${response.status}).`)
   }
   if (response.status === 204) return undefined as T
