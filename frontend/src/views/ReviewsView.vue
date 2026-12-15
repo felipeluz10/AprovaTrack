@@ -13,7 +13,7 @@ interface Attempt {
   questionCount:number; correctCount:number; durationMinutes:number; notes:string|null; attemptedAt:string;
 }
 const auth=useAuthStore(), reviews=ref<Review[]>([]), attempts=ref<Record<string,Attempt[]>>({}), contentNames=ref<Record<string,string>>({})
-const newDates=ref<Record<string,string>>(), loading=ref(true), busy=ref(false), error=ref(''), notice=ref('')
+const newDates=ref<Record<string,string>>({}), loading=ref(true), busy=ref(false), error=ref(''), notice=ref('')
 const filter=ref('OPEN'), today=new Date().toISOString().slice(0,10), selected=ref<string|null>(null)
 const filtered=computed(()=>reviews.value.filter(r=>{
   if(filter.value==='OPEN')return ['PENDING','POSTPONED'].includes(r.status)
