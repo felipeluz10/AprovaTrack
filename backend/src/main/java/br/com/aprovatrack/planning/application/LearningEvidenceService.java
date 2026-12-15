@@ -81,20 +81,20 @@ public class LearningEvidenceService {
             LEFT JOIN LATERAL (
               SELECT SUM(question_count) questions,SUM(correct_count) correct,SUM(incorrect_count) incorrect
               FROM app.activity_question_result x WHERE x.owner_id=c.owner_id AND x.content_id=c.id
-                AND (? IS NULL OR x.recorded_at>=?::date)
-                AND (? IS NULL OR x.recorded_at<(?::date+INTERVAL '1 day'))
+                AND (CAST(? AS DATE) IS NULL OR x.recorded_at>=CAST(? AS DATE))
+                AND (CAST(? AS DATE) IS NULL OR x.recorded_at<(CAST(? AS DATE)+INTERVAL '1 day'))
             ) q ON TRUE
             LEFT JOIN LATERAL (
               SELECT COUNT(*) assessments,AVG(difficulty) difficulty,AVG(perceived_performance) performance,AVG(confidence) confidence
               FROM app.activity_self_assessment x WHERE x.owner_id=c.owner_id AND x.content_id=c.id
-                AND (? IS NULL OR x.assessed_at>=?::date)
-                AND (? IS NULL OR x.assessed_at<(?::date+INTERVAL '1 day'))
+                AND (CAST(? AS DATE) IS NULL OR x.assessed_at>=CAST(? AS DATE))
+                AND (CAST(? AS DATE) IS NULL OR x.assessed_at<(CAST(? AS DATE)+INTERVAL '1 day'))
             ) a ON TRUE
             WHERE c.owner_id=? AND c.archived_at IS NULL AND (CAST(? AS UUID) IS NULL OR c.id=CAST(? AS UUID))
             ORDER BY c.name
             """,(rs,n)->new Performance(rs.getObject("id",UUID.class),rs.getString("name"),rs.getInt("questions"),
-                rs.getInt("correct"),rs.getInt("incorrect"),(Double)rs.getObject("accuracy"),rs.getLong("assessments"),
-                (Double)rs.getObject("difficulty"),(Double)rs.getObject("performance"),(Double)rs.getObject("confidence")),
+                rs.getInt("correct"),rs.getInt("incorrect"),number(rs.getObject("accuracy")),rs.getLong("assessments"),
+                number(rs.getObject("difficulty")),number(rs.getObject("performance")),number(rs.getObject("confidence"))),
             from,from,to,to,from,from,to,to,owner,contentId,contentId);
     }
     private void validateActivity(UUID owner,UUID id){
@@ -107,6 +107,7 @@ public class LearningEvidenceService {
         if(id==null)throw bad("Activity has no linked content; learning evidence requires a content association");
         return id;
     }
+    private Double number(Object value){return value==null?null:((Number)value).doubleValue();}
     private void validateScale(int value){if(value<1||value>5)throw bad("Self-assessment values must be between 1 and 5");}
     private QuestionResult mapQuestion(ResultSet rs)throws SQLException{return new QuestionResult(rs.getObject("id",UUID.class),
         rs.getObject("activity_id",UUID.class),rs.getObject("content_id",UUID.class),rs.getInt("question_count"),

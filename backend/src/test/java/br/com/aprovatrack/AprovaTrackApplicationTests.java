@@ -455,6 +455,30 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"));
         mvc.perform(get("/api/activities/"+activityId).session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("IN_PROGRESS"));
+
+        mvc.perform(post("/api/activities/"+activityId+"/question-results").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"questionCount":10,"correctCount":8,"incorrectCount":2,"source":"Simulado manual"}
+                        """)).andExpect(status().isCreated());
+        mvc.perform(post("/api/activities/"+activityId+"/question-results").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"questionCount":5,"correctCount":4,"incorrectCount":1,"source":"Revisão"}
+                        """)).andExpect(status().isCreated());
+        mvc.perform(post("/api/activities/"+activityId+"/question-results").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"questionCount":4,"correctCount":3,"incorrectCount":2}
+                        """)).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/activities/"+activityId+"/self-assessments").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"difficulty":3,"perceivedPerformance":4,"confidence":3,"notes":"Boa compreensão"}
+                        """)).andExpect(status().isCreated());
+        mvc.perform(get("/api/activities/"+activityId+"/learning-evidence").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.questionCount").value(15))
+                .andExpect(jsonPath("$.correctCount").value(12)).andExpect(jsonPath("$.incorrectCount").value(3))
+                .andExpect(jsonPath("$.accuracy").value(80.0)).andExpect(jsonPath("$.assessments.length()").value(1));
+        mvc.perform(get("/api/learning-performance").param("contentId",child).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].questionCount").value(15))
+                .andExpect(jsonPath("$[0].accuracy").value(80.0)).andExpect(jsonPath("$[0].assessmentCount").value(1));
         mvc.perform(get("/api/activities").session(session).param("status","IN_PROGRESS"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
         MvcResult secondPlanResult=mvc.perform(post("/api/study-plans/generate").with(csrf()).session(session)
