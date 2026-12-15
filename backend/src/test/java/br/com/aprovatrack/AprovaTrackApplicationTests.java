@@ -546,7 +546,7 @@ class AprovaTrackApplicationTests {
 
         MvcResult secondReviewResult=mvc.perform(post("/api/reviews").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
-                        {"contentId":"%s","dueDate":"2026-12-18","modality":"QUESTIONS"}
+                        {"contentId":"%s","dueDate":"2026-12-14","modality":"QUESTIONS"}
                         """.formatted(child))).andExpect(status().isCreated()).andReturn();
         String secondReviewJson=secondReviewResult.getResponse().getContentAsString();
         String secondReviewId=secondReviewJson.substring(secondReviewJson.indexOf("id")+5,secondReviewJson.indexOf(",")-1);
