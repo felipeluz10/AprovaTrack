@@ -481,7 +481,7 @@ class AprovaTrackApplicationTests {
                 .andExpect(jsonPath("$[0].accuracy").value(80.0)).andExpect(jsonPath("$[0].assessmentCount").value(1));
 
         mvc.perform(get("/api/dashboard/overview").param("from","2026-12-14").param("to","2026-12-20")
-                .param("contestId",contestId).session(session))
+                .session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.plannedMinutes").value(100))
                 .andExpect(jsonPath("$.activityCount").value(2)).andExpect(jsonPath("$.questionCount").value(15))
                 .andExpect(jsonPath("$.correctCount").value(12)).andExpect(jsonPath("$.accuracy").value(80.0))
