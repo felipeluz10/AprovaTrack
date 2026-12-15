@@ -47,6 +47,7 @@ const hours = (seconds: number) => (seconds / 3600).toFixed(1).replace('.', ',')
   <main class="app-shell">
     <header class="topbar">
       <a class="wordmark" href="/">aprova<span>track</span></a>
+      <nav class="main-nav"><RouterLink to="/">Painel</RouterLink><RouterLink to="/planning">Planejamento</RouterLink></nav>
       <div class="user-area">
         <span>{{ auth.user?.displayName }}</span>
         <button class="text-button" @click="auth.logout().then(() => $router.replace('/login'))">Sair</button>
