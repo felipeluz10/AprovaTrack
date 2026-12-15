@@ -432,6 +432,31 @@ class AprovaTrackApplicationTests {
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"plannedDate":"2026-12-14","plannedMinutes":25}
                         """)).andExpect(status().isConflict());
+
+        MvcResult activitiesResult=mvc.perform(post("/api/study-plans/"+firstPlanId+"/activities").with(csrf()).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2)).andReturn();
+        String activitiesJson=activitiesResult.getResponse().getContentAsString();
+        String activityId=activitiesJson.substring(activitiesJson.indexOf("\\"id\\":\\"")+6,
+                activitiesJson.indexOf("\\"",activitiesJson.indexOf("\\"id\\":\\"")+6));
+        mvc.perform(post("/api/study-plans/"+firstPlanId+"/activities").with(csrf()).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        MvcResult sessionResult=mvc.perform(post("/api/activities/"+activityId+"/sessions").with(csrf()).session(session))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("RUNNING")).andReturn();
+        String sessionJson=sessionResult.getResponse().getContentAsString();
+        String sessionId=sessionJson.substring(sessionJson.indexOf("\\"id\\":\\"")+6,
+                sessionJson.indexOf("\\"",sessionJson.indexOf("\\"id\\":\\"")+6));
+        mvc.perform(post("/api/activities/"+activityId+"/sessions").with(csrf()).session(session))
+                .andExpect(status().isConflict());
+        mvc.perform(post("/api/study-sessions/"+sessionId+"/pause").with(csrf()).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PAUSED"));
+        mvc.perform(post("/api/study-sessions/"+sessionId+"/resume").with(csrf()).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("RUNNING"));
+        mvc.perform(post("/api/study-sessions/"+sessionId+"/finish").with(csrf()).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"));
+        mvc.perform(get("/api/activities/"+activityId).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("IN_PROGRESS"));
+        mvc.perform(get("/api/activities").session(session).param("status","IN_PROGRESS"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
         MvcResult secondPlanResult=mvc.perform(post("/api/study-plans/generate").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"weekStart":"2026-12-14"}

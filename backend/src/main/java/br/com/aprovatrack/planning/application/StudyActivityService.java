@@ -48,8 +48,8 @@ public class StudyActivityService {
               COALESCE((SELECT SUM(EXTRACT(EPOCH FROM (COALESCE(sg.ended_at,now())-sg.started_at))::bigint)
                 FROM app.study_session ss JOIN app.study_session_segment sg ON sg.session_id=ss.id AND sg.owner_id=ss.owner_id
                 WHERE ss.owner_id=a.owner_id AND ss.activity_id=a.id),0) active_seconds
-            FROM app.study_activity a WHERE a.owner_id=? AND (? IS NULL OR a.plan_id=?)
-              AND (? IS NULL OR a.status=?) ORDER BY a.planned_date,a.created_at
+            FROM app.study_activity a WHERE a.owner_id=? AND (CAST(? AS UUID) IS NULL OR a.plan_id=CAST(? AS UUID))
+              AND (CAST(? AS VARCHAR) IS NULL OR a.status=CAST(? AS VARCHAR)) ORDER BY a.planned_date,a.created_at
             """,(rs,n)->mapActivity(rs),owner,planId,planId,status,status);
     }
     @Transactional(readOnly=true)
