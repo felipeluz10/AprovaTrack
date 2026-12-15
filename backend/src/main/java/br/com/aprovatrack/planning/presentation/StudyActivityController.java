@@ -23,6 +23,10 @@ public class StudyActivityController {
         @RequestParam(required=false) UUID planId,@RequestParam(required=false) String status){
         return service.list(user.userId(),planId,status);
     }
+    @GetMapping("/api/activities/{id}/current-session")
+    public StudyActivityService.Session currentSession(@AuthenticationPrincipal IdentityPrincipal user,@PathVariable UUID id){
+        return service.getCurrentSession(user.userId(),id);
+    }
     @GetMapping("/api/activities/{id}")
     public StudyActivityService.Activity get(@AuthenticationPrincipal IdentityPrincipal user,@PathVariable UUID id){
         return service.get(user.userId(),id);

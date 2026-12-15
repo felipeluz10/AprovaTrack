@@ -7,6 +7,7 @@ export const router = createRouter({
     { path: '/login', name: 'login', component: () => import('./views/LoginView.vue'), meta: { guest: true } },
     { path: '/', name: 'dashboard', component: () => import('./views/DashboardView.vue'), meta: { requiresAuth: true } },
     { path: '/planning', name: 'planning', component: () => import('./views/PlanningView.vue'), meta: { requiresAuth: true } },
+    { path: '/activities', name: 'activities', component: () => import('./views/ActivitiesView.vue'), meta: { requiresAuth: true } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
