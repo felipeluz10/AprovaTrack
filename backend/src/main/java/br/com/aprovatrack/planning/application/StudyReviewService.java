@@ -27,7 +27,7 @@ public class StudyReviewService {
     public Review create(UUID owner,CreateRequest request){
         validateContent(owner,request.contentId());
         if(request.sourceActivityId()!=null)validateActivity(owner,request.sourceActivityId());
-        if(request.dueDate()==null||request.dueDate().isBefore(LocalDate.now()))throw bad("dueDate must be today or later");
+        if(request.dueDate()==null)throw bad("dueDate is required");
         String modality=normalizeModality(request.modality());
         UUID id=UUID.randomUUID();
         return jdbc.query("""
