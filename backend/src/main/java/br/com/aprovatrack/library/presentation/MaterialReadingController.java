@@ -75,10 +75,10 @@ public class MaterialReadingController {
     @PutMapping("/annotations/{annotationId}")
     public AnnotationResponse updateAnnotation(@AuthenticationPrincipal IdentityPrincipal user,@PathVariable UUID materialId,@PathVariable UUID annotationId,
         @Valid @RequestBody AnnotationRequest body){
-        return response(reading.updateAnnotation(user.userId(),annotationId,body.pageNumber(),body.locator(),body.body()));
+        return response(reading.updateAnnotation(user.userId(),materialId,annotationId,body.pageNumber(),body.locator(),body.body()));
     }
     @DeleteMapping("/annotations/{annotationId}")
     public ResponseEntity<Void> archiveAnnotation(@AuthenticationPrincipal IdentityPrincipal user,@PathVariable UUID materialId,@PathVariable UUID annotationId){
-        reading.archiveAnnotation(user.userId(),annotationId);return ResponseEntity.noContent().build();
+        reading.archiveAnnotation(user.userId(),materialId,annotationId);return ResponseEntity.noContent().build();
     }
 }
