@@ -486,7 +486,7 @@ class AprovaTrackApplicationTests {
                         """.formatted(child,activityId))).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("PENDING")).andReturn();
         String reviewJson=reviewResult.getResponse().getContentAsString();
-        String reviewId=reviewJson.substring(reviewJson.indexOf("\\"id\\":\\"")+6,reviewJson.indexOf("\\"",reviewJson.indexOf("\\"id\\":\\"")+6));
+        String reviewId=reviewJson.substring(reviewJson.indexOf("id")+5,reviewJson.indexOf(",")-1);
         mvc.perform(post("/api/reviews/"+reviewId+"/complete").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"performance":5,"difficulty":2,"confidence":4,"questionCount":10,
