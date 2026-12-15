@@ -13,8 +13,8 @@ export function availabilitySettingsPayload(values) {
 export function availabilityWindowPayload(values) {
   const { dayOfWeek, startTime, endTime, preference } = values;
   if (!Number.isInteger(dayOfWeek) || dayOfWeek < 1 || dayOfWeek > 7
-      || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(startTime)
-      || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(endTime) || startTime >= endTime
+      || !/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime)
+      || !/^([01]\d|2[0-3]):[0-5]\d$/.test(endTime) || startTime >= endTime
       || !['PREFERRED','POSSIBLE','PROHIBITED'].includes(preference)) {
     throw new RangeError('Janela semanal inválida.');
   }
@@ -23,9 +23,9 @@ export function availabilityWindowPayload(values) {
 
 export function availabilityExceptionPayload(values) {
   const { date, type, startTime = '', endTime = '', note = '' } = values;
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !['UNAVAILABLE','ADDITIONAL'].includes(type)
-      || Boolean(startTime) !== Boolean(endTime) || (startTime && (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(startTime)
-        || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(endTime) || startTime >= endTime))
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !['UNAVAILABLE','ADDITIONAL'].includes(type)
+      || Boolean(startTime) !== Boolean(endTime) || (startTime && (!/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime)
+        || !/^([01]\d|2[0-3]):[0-5]\d$/.test(endTime) || startTime >= endTime))
       || (type === 'ADDITIONAL' && !startTime)) {
     throw new RangeError('Exceção de disponibilidade inválida.');
   }
