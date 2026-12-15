@@ -1,0 +1,15 @@
+# Revisões de estudo
+
+## Endpoints
+- `POST /api/reviews`: cria revisão inicial para conteúdo e data.
+- `GET /api/reviews?from=&to=&status=`: lista revisões.
+- `GET /api/reviews/{id}`: consulta revisão.
+- `GET /api/reviews/{id}/attempts`: histórico de tentativas.
+- `POST /api/reviews/{id}/complete`: registra avaliação e cria próxima revisão sugerida.
+- `PUT /api/reviews/{id}/postpone`: altera data.
+- `POST /api/reviews/{id}/cancel`: cancela revisão pendente.
+
+## Regra adaptativa inicial
+A avaliação de desempenho é registrada na escala de 1 a 5. Desempenho 1–2 sugere 1 dia; 3 mantém o intervalo (mínimo 2); 4 duplica; 5 triplica. O intervalo máximo é 45 dias. A próxima revisão preserva modalidade e conteúdo, mas é um novo registro, mantendo histórico. A sugestão é explicável e a data pode ser ajustada.
+
+A escala é um heurístico MVP, não FSRS e não uma previsão de retenção. Autoavaliação, desempenho objetivo e domínio continuam separados.
