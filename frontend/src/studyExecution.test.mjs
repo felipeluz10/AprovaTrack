@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { accuracyPercentage, elapsedSeconds, filterActivities, formatDuration, questionResultPayload } from './studyExecution.js';
+import { accuracyPercentage, elapsedSeconds, filterActivities, formatDuration, questionResultPayload, reviewCompletionPayload } from './studyExecution.js';
 
 test('formats durations without losing hours or negative safety', () => {
   assert.equal(formatDuration(0), '00:00:00');
@@ -38,4 +38,20 @@ test('rejects impossible question counts', () => {
 test('keeps API accuracy as a percentage instead of multiplying twice', () => {
   assert.equal(accuracyPercentage(82.5), 82.5);
   assert.equal(accuracyPercentage(null), null);
+});
+
+test('builds adaptive review completion payload from activity evidence', () => {
+  assert.deepEqual(reviewCompletionPayload({
+    performance:4, difficulty:2, confidence:5, questionCount:20,
+    correctCount:16, durationMinutes:35, notes:'  Boa evolução  ',
+  }), {
+    performance:4, difficulty:2, confidence:5, questionCount:20,
+    correctCount:16, durationMinutes:35, notes:'Boa evolução',
+  });
+});
+
+test('rejects invalid adaptive review scores and evidence', () => {
+  assert.throws(() => reviewCompletionPayload({performance:6,difficulty:2,confidence:3}), RangeError);
+  assert.throws(() => reviewCompletionPayload({performance:4,difficulty:2,confidence:3,questionCount:2,correctCount:3}), RangeError);
+  assert.throws(() => reviewCompletionPayload({performance:4,difficulty:2,confidence:3,durationMinutes:-1}), RangeError);
 });
