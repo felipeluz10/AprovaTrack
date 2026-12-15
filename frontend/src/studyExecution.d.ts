@@ -10,3 +10,11 @@ export function questionResultPayload(questionCount: number, correctCount: numbe
   questionCount: number; correctCount: number; incorrectCount: number; source: string | null;
 };
 export function accuracyPercentage(accuracy: number | null): number | null;
+
+export function reviewCompletionPayload(values: {
+  performance: number; difficulty: number; confidence: number;
+  questionCount?: number; correctCount?: number; durationMinutes?: number; notes?: string;
+}): {
+  performance: number; difficulty: number; confidence: number;
+  questionCount: number; correctCount: number; durationMinutes: number; notes: string | null;
+};
