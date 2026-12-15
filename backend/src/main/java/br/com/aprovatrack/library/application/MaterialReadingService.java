@@ -43,15 +43,15 @@ public class MaterialReadingService {
         requireMaterial(owner, material); if (content != null) requireContent(owner, content);
         if (page != null && page < 1) throw bad("Page number must be positive");
         if (percent == null || percent < 0 || percent > 100) throw bad("Progress must be between 0 and 100");
-        jdbc.update("""
-            INSERT INTO app.material_reading_position(id,owner_id,material_id,content_id,page_number,locator,progress_percent,updated_at)
-            VALUES (?,?,?,?,?,?,?,now())
-            ON CONFLICT (owner_id,material_id) WHERE content_id IS NULL
-            DO UPDATE SET page_number=EXCLUDED.page_number,locator=EXCLUDED.locator,
-              progress_percent=EXCLUDED.progress_percent,updated_at=now()
-            """, UUID.randomUUID(), owner, material, content, page, clean(locator), percent);
-        // Contextual positions use a separate partial unique index; use an explicit update/insert path.
-        if (content != null) {
+        if (content == null) {
+            jdbc.update("""
+                INSERT INTO app.material_reading_position(id,owner_id,material_id,content_id,page_number,locator,progress_percent,updated_at)
+                VALUES (?,?,?,?,?,?,?,now())
+                ON CONFLICT (owner_id,material_id) WHERE content_id IS NULL
+                DO UPDATE SET page_number=EXCLUDED.page_number,locator=EXCLUDED.locator,
+                  progress_percent=EXCLUDED.progress_percent,updated_at=now()
+                """, UUID.randomUUID(), owner, material, null, page, clean(locator), percent);
+        } else {
             jdbc.update("""
                 INSERT INTO app.material_reading_position(id,owner_id,material_id,content_id,page_number,locator,progress_percent,updated_at)
                 VALUES (?,?,?,?,?,?,?,now())
@@ -143,8 +143,9 @@ public class MaterialReadingService {
     }
 
     @Transactional
-    public Annotation updateAnnotation(UUID owner, UUID id, Integer page, String locator, String body) {
-        annotation(owner,id);
+    public Annotation updateAnnotation(UUID owner, UUID material, UUID id, Integer page, String locator, String body) {
+        requireMaterial(owner, material); Annotation existing=annotation(owner,id);
+        if (!existing.materialId().equals(material)) throw new EntityNotFoundException("Annotation not found");
         if(page!=null&&page<1) throw bad("Page number must be positive");
         if(body==null||body.isBlank()) throw bad("Annotation body is required");
         jdbc.update("UPDATE app.material_annotation SET page_number=?,locator=?,body=?,updated_at=now() WHERE owner_id=? AND id=? AND archived_at IS NULL",
@@ -153,8 +154,9 @@ public class MaterialReadingService {
     }
 
     @Transactional
-    public void archiveAnnotation(UUID owner, UUID id) {
-        annotation(owner,id);
+    public void archiveAnnotation(UUID owner, UUID material, UUID id) {
+        requireMaterial(owner, material); Annotation existing=annotation(owner,id);
+        if (!existing.materialId().equals(material)) throw new EntityNotFoundException("Annotation not found");
         jdbc.update("UPDATE app.material_annotation SET archived_at=now(),updated_at=now() WHERE owner_id=? AND id=?",owner,id);
     }
 
