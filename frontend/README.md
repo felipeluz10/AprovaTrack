@@ -7,7 +7,7 @@ Aplicação web em Vue 3 + TypeScript + Vite. O frontend consome a API REST; reg
 - Backend Spring Boot em execução e PostgreSQL disponível.
 
 ## Configuração
-Copie `.env.example` para `.env.local` quando necessário. Por padrão, o cliente usa a mesma origem; configure `VITE_API_BASE_URL` apenas quando frontend e API estiverem em origens diferentes. Nesse caso, CORS e cookies também precisam estar configurados no backend.
+Copie `.env.example` para `.env.local` quando necessário. No desenvolvimento, o Vite encaminha `/api` e `/actuator` para `http://localhost:8080`; não é necessário configurar CORS. Para outro ambiente, configure proxy reverso e cookies de sessão seguros na mesma origem.
 
 ## Desenvolvimento
 ```bash

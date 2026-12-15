@@ -1,47 +1,99 @@
 # AprovaTrack
 
-Sistema pessoal de organização e acompanhamento de estudos para concursos, com foco estratégico em carreiras de Tecnologia da Informação (TI).
+Plataforma pessoal para transformar editais e objetivos de concursos em planos de estudo executáveis, acompanhar a execução e adaptar revisões com base em evidências de aprendizagem. O foco inicial são concursos de Tecnologia da Informação.
 
-## Objetivo
+## Estado atual
 
-Transformar objetivos de estudo e editais em um planejamento executável, acompanhar a execução e utilizar os resultados para melhorar os próximos ciclos de estudo.
+O MVP já possui uma API funcional e um primeiro frontend navegável.
 
-## Estado do projeto
+### Backend implementado
+- Identidade, bootstrap do primeiro usuário, login por sessão HTTP e proteção CSRF.
+- Biblioteca de categorias, disciplinas, conteúdos reutilizáveis, hierarquia, pré-requisitos e materiais.
+- Concursos, editais versionados, mapeamentos de conteúdo e cobertura ponderada.
+- Perfil profissional, disponibilidade e metas de estudo.
+- Planejamento semanal versionado, aprovação e replanejamento.
+- Atividades, sessões com tempo ativo, evidências de aprendizagem e resultados de questões.
+- Revisões adaptativas, flashcards e dashboard de execução/aprendizagem.
 
-O repositório está na fase de preparação técnica e documentação. A implementação funcional ainda não começou.
+### Frontend implementado
+- Vue 3, TypeScript, Vite, Vue Router e Pinia.
+- Login e recuperação de sessão.
+- Dashboard inicial conectado à API.
+- Próximas jornadas: planejamento semanal, biblioteca e execução/revisões.
 
-## Stack planejada
+## Stack
 
-- Backend: Java 25 LTS e Spring Boot 4.2.x.
-- Frontend: Vue 3, TypeScript e Vite.
-- Banco de dados: PostgreSQL 18.
-- Persistência: Spring Data JPA / Hibernate.
-- Migrações: Flyway.
-- Testes: JUnit, Mockito, Testcontainers, Vitest e Playwright.
-- Ambiente local: Docker Compose.
+- Java 25, Spring Boot 4.2 e Maven.
+- PostgreSQL 18 e Flyway.
+- Vue 3, TypeScript, Vite, Vue Router e Pinia.
+- Testes backend com JUnit e PostgreSQL Testcontainers.
+- CI separado para backend e frontend.
 
-As versões definitivas devem ser verificadas quanto à disponibilidade e compatibilidade antes da criação dos projetos executáveis.
+Arquitetura: monólito modular. A API é a autoridade das regras de negócio e autorização; o frontend não deve duplicar essas regras.
 
-## Arquitetura
+## Executar localmente
 
-Monólito modular, com módulos organizados por domínio e separação entre apresentação, aplicação, domínio e infraestrutura. Não adotar microsserviços no MVP.
+### 1. Banco de dados
 
-## Estrutura
+Na raiz do repositório:
 
-- `backend/`: aplicação Java/Spring Boot.
-- `frontend/`: aplicação Vue/TypeScript.
-- `infrastructure/`: Docker, scripts e configurações operacionais.
-- `docs/`: requisitos, arquitetura, domínio e decisões técnicas.
+```bash
+cp .env.example .env
+docker compose -f infrastructure/compose.yaml up -d postgres
+```
+
+Os valores padrão são destinados somente ao desenvolvimento local. Consulte [infraestrutura](infrastructure/README.md).
+
+### 2. Backend
+
+Configure um token forte para o bootstrap inicial e inicie a API:
+
+```bash
+export BOOTSTRAP_TOKEN="$(openssl rand -hex 32)"
+./mvnw -f backend/pom.xml spring-boot:run
+```
+
+A API fica em `http://localhost:8080`; saúde em `/actuator/health`.
+
+O primeiro usuário é criado uma única vez por `POST /api/auth/bootstrap`, com `token`, `email`, `displayName` e `password`. Use o mesmo valor de `BOOTSTRAP_TOKEN` configurado no backend. Depois, autentique-se pelo frontend.
+
+### 3. Frontend
+
+Em outro terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Abra `http://localhost:5173`. O servidor Vite encaminha `/api` para o backend local.
+
+### 4. Testes
+
+```bash
+./mvnw -f backend/pom.xml verify
+cd frontend
+npm install
+npm run build
+```
+
+Os workflows [Backend CI](.github/workflows/backend-ci.yml) e [Frontend CI](.github/workflows/frontend-ci.yml) validam as respectivas aplicações.
 
 ## Documentação
 
-Consulte [AGENTS.md](AGENTS.md) para as instruções de trabalho dos agentes de código e a pasta [docs/](docs/) para a documentação do produto.
+- [Índice da documentação](docs/README.md)
+- [Escopo do produto](docs/requirements/product-scope.md)
+- [Backlog do MVP](docs/requirements/mvp-backlog.md)
+- [Arquitetura](docs/architecture/architecture.md)
+- [Modelo de domínio](docs/domain/domain-model.md)
+- [Instruções para agentes de código](AGENTS.md)
 
-## Princípios
+## Princípios do produto
 
 - O usuário mantém controle sobre alterações relevantes no planejamento.
-- Cobertura do edital, domínio do conteúdo, desempenho, progresso do material e tempo estudado são indicadores distintos.
-- Histórico de estudo deve ser preservado.
-- Ausência de avaliação não significa ausência de conhecimento.
-- Regras de negócio devem ser testáveis e independentes de detalhes de infraestrutura.
-- Implementar incrementalmente, entregando jornadas completas.
+- Cobertura do edital, domínio, desempenho, progresso do material e tempo estudado são métricas distintas.
+- Histórico de planos, atividades e tentativas deve ser preservado.
+- Ausência de evidência não significa domínio nem falta de conhecimento.
+- Revisões são adaptativas, explicáveis e ajustáveis.
+- Implementar jornadas verticais, com testes de integração e ownership em todas as operações.
