@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { accuracyPercentage, elapsedSeconds, filterActivities, formatDuration, questionResultPayload } from './studyExecution.mjs';
+import { accuracyPercentage, elapsedSeconds, filterActivities, formatDuration, questionResultPayload } from './studyExecution.js';
 
 test('formats durations without losing hours or negative safety', () => {
   assert.equal(formatDuration(0), '00:00:00');
