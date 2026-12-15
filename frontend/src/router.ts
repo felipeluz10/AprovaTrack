@@ -13,6 +13,7 @@ export const router = createRouter({
     { path: '/goals', name: 'goals', component: () => import('./views/GoalsView.vue'), meta: { requiresAuth: true } },
     { path: '/contests', name: 'contests', component: () => import('./views/ContestsView.vue'), meta: { requiresAuth: true } },
     { path: '/settings', name: 'settings', component: () => import('./views/SettingsView.vue'), meta: { requiresAuth: true } },
+    { path: '/flashcards', name: 'flashcards', component: () => import('./views/FlashcardsView.vue'), meta: { requiresAuth: true } },
     { path: '/contests', name: 'contests', component: () => import('./views/ContestsView.vue'), meta: { requiresAuth: true } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
