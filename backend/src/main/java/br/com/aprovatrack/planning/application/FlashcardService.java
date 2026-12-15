@@ -46,7 +46,7 @@ public class FlashcardService {
     @Transactional(readOnly=true)
     public List<Card> cards(UUID owner,UUID deckId,UUID contentId,boolean dueOnly){
         return jdbc.query("""
-            SELECT DISTINCT c.id,c.card_type,c.front,c.back,c.explanation,c.options_json,c.next_review_date
+            SELECT DISTINCT c.id,c.card_type,c.front,c.back,c.explanation,c.options_json,c.next_review_date,c.created_at
             FROM app.flashcard c
             LEFT JOIN app.flashcard_deck_card dc ON dc.flashcard_id=c.id AND dc.owner_id=c.owner_id
             LEFT JOIN app.flashcard_content fc ON fc.flashcard_id=c.id AND fc.owner_id=c.owner_id
@@ -86,6 +86,7 @@ public class FlashcardService {
         int days=switch(rating){case "AGAIN"->1;case "HARD"->2;case "GOOD"->4;default->7;};
         LocalDate next=LocalDate.now().plusDays(days);
         UUID id=UUID.randomUUID();
+        jdbc.update("UPDATE app.flashcard SET next_review_date=?,updated_at=now() WHERE owner_id=? AND id=?",next,owner,cardId);
         return jdbc.query("""
             INSERT INTO app.flashcard_attempt(id,owner_id,flashcard_id,response_text,rating,confidence,duration_seconds,next_review_date)
             VALUES(?,?,?,?,?,?,?,?) RETURNING id,flashcard_id,rating,confidence,duration_seconds,next_review_date,attempted_at

@@ -480,6 +480,33 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].questionCount").value(15))
                 .andExpect(jsonPath("$[0].accuracy").value(80.0)).andExpect(jsonPath("$[0].assessmentCount").value(1));
 
+        MvcResult deckResult=mvc.perform(post("/api/flashcard-decks").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"name":"Banco de Dados","description":"Revisão de conceitos"}
+                        """)).andExpect(status().isCreated()).andReturn();
+        String deckJson=deckResult.getResponse().getContentAsString();
+        String deckId=deckJson.substring(deckJson.indexOf("id")+5,deckJson.indexOf(",")-1);
+        MvcResult cardResult=mvc.perform(post("/api/flashcards").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"cardType":"QUESTION_ANSWER","front":"O que é normalização?","back":"Processo de organização de dados."}
+                        """)).andExpect(status().isCreated()).andReturn();
+        String cardJson=cardResult.getResponse().getContentAsString();
+        String cardId=cardJson.substring(cardJson.indexOf("id")+5,cardJson.indexOf(",")-1);
+        mvc.perform(put("/api/flashcards/"+cardId+"/decks/"+deckId).with(csrf()).session(session))
+                .andExpect(status().isNoContent());
+        mvc.perform(put("/api/flashcards/"+cardId+"/contents/"+child).with(csrf()).session(session))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/flashcards").param("deckId",deckId).param("contentId",child).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(post("/api/flashcards/"+cardId+"/attempts").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"responseText":"Conceito compreendido","rating":"GOOD","confidence":4,"durationSeconds":35}
+                        """)).andExpect(status().isCreated()).andExpect(jsonPath("$.rating").value("GOOD"));
+        mvc.perform(get("/api/flashcards/"+cardId+"/attempts").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/flashcards").param("dueOnly","true").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+
         MvcResult reviewResult=mvc.perform(post("/api/reviews").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"contentId":"%s","sourceActivityId":"%s","dueDate":"2099-01-01","modality":"ACTIVE_RECALL"}
