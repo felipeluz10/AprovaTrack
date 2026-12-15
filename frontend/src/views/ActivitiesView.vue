@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { api } from '../api/http'
 import { useAuthStore } from '../stores/auth'
-import { accuracyPercentage, elapsedSeconds, filterActivities, formatDuration, questionResultPayload } from '../studyExecution.mjs'
+import { accuracyPercentage, elapsedSeconds, filterActivities, formatDuration, questionResultPayload } from '../studyExecution.js'
 interface Activity { id:string; planId:string; reviewId:string|null; title:string; activityKind:string; plannedDate:string; plannedMinutes:number; status:string; activeSeconds:number }
 interface Session { id:string; activityId:string; status:'RUNNING'|'PAUSED'|'COMPLETED'; startedAt:string; pausedAt:string|null; endedAt:string|null; activeSeconds:number }
 interface Evidence { activityId:string; questionResults:Array<{id:string;questionCount:number;correctCount:number;incorrectCount:number;source:string|null;recordedAt:string}>; assessments:Array<{id:string;difficulty:number;perceivedPerformance:number;confidence:number;notes:string|null;assessedAt:string}>; questionCount:number;correctCount:number;incorrectCount:number;accuracy:number|null }
