@@ -19,7 +19,7 @@ O MVP já possui uma API funcional e um primeiro frontend navegável.
 - Vue 3, TypeScript, Vite, Vue Router e Pinia.
 - Login e recuperação de sessão.
 - Dashboard inicial conectado à API.
-- Próximas jornadas: planejamento semanal, biblioteca e execução/revisões.
+- Frontend: planejamento semanal, execução de atividades, cronômetro com recuperação, evidências, gestão e conclusão de revisões adaptativas.
 
 ## Stack
 
@@ -75,6 +75,7 @@ Abra `http://localhost:5173`. O servidor Vite encaminha `/api` para o backend lo
 ./mvnw -f backend/pom.xml verify
 cd frontend
 npm install
+npm test
 npm run build
 ```
 

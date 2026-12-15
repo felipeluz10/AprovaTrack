@@ -32,3 +32,16 @@ export function questionResultPayload(questionCount, correctCount, source = '') 
 export function accuracyPercentage(accuracy) {
   return accuracy == null ? null : accuracy;
 }
+
+export function reviewCompletionPayload(values) {
+  const { performance, difficulty, confidence, questionCount = 0, correctCount = 0, durationMinutes = 0, notes = '' } = values;
+  for (const score of [performance, difficulty, confidence]) {
+    if (!Number.isInteger(score) || score < 1 || score > 5) throw new RangeError('Avaliações devem estar entre 1 e 5.');
+  }
+  if (!Number.isInteger(questionCount) || questionCount < 0
+      || !Number.isInteger(correctCount) || correctCount < 0 || correctCount > questionCount
+      || !Number.isInteger(durationMinutes) || durationMinutes < 0) {
+    throw new RangeError('Questões ou duração inválidas.');
+  }
+  return { performance, difficulty, confidence, questionCount, correctCount, durationMinutes, notes: notes.trim() || null };
+}
