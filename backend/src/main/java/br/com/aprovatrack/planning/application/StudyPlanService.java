@@ -50,34 +50,6 @@ public class StudyPlanService {
 
         Map<LocalDate,Integer> used=new HashMap<>();Map<LocalDate,Integer> order=new HashMap<>();
         int total=0;int weeklyRemaining=availability.weeklyCapacity();
-        List<Candidate> queue=new ArrayList<>(candidates);
-        // Round-robin: cada dia recebe blocos de candidatos diferentes antes de repetir o ciclo.
-        for(LocalDate day=weekStart;!day.isAfter(weekStart.plusDays(6))&&weeklyRemaining>=25;day=day.plusDays(1)){
-            int dayRemaining=availability.dailyCapacity().getOrDefault(day,0);
-            while(dayRemaining>=25&&weeklyRemaining>=25){
-                boolean allocated=false;
-                for(int i=0;i<queue.size();i++){
-                    Candidate c=queue.get(i);
-                    if(c.remaining().compareTo(BigDecimal.valueOf(25))<0)continue;
-                    int block=Math.min(50,Math.min(dayRemaining,weeklyRemaining));
-                    if(block>=50)block=50;else if(block>=25)block=25;else continue;
-                    if(c.remaining().compareTo(BigDecimal.valueOf(block))<0)block=25;
-                    if(c.remaining().compareTo(BigDecimal.valueOf(block))<0)continue;
-                    String kind=switch(c.goalType()){case "CONTENT"->"THEORY";case "ACTIVITY"->"QUESTIONS";default->"THEORY";};
-                    String rationale=c.rationale()+" Bloco sugerido de "+block+" minutos; a meta não representa domínio do conteúdo.";
-                    jdbc.update("""
-                        INSERT INTO app.study_plan_item(id,owner_id,plan_id,goal_id,contest_id,content_id,planned_date,planned_minutes,
-                          activity_kind,priority_score,rationale,sequence_order,goal_title_snapshot,content_title_snapshot,contest_name_snapshot,created_at)
-                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,now())
-                        """,UUID.randomUUID(),owner,planId,c.goalId(),c.contestId(),c.contentId(),day,block,kind,c.score(),rationale,
-                        order.merge(day,1,Integer::sum)-1,c.goalTitle(),c.contentTitle(),c.contestName());
-                    queue.set(i,new Candidate(c.goalId(),c.contestId(),c.contentId(),c.goalTitle(),c.contentTitle(),c.contestName(),
-                        c.goalType(),c.remaining().subtract(BigDecimal.valueOf(block)),c.score(),c.rationale()));
-                    dayRemaining-=block;weeklyRemaining-=block;total+=block;used.merge(day,block,Integer::sum);allocated=true;break;
-                }
-                if(!allocated)break;
-            }
-        }
         // Revisões pendentes entram como blocos de 25 minutos, preservando o vínculo original.
         List<Map<String,Object>> reviews=jdbc.query("""
             SELECT r.id,r.content_id,r.due_date,c.name content_name,
@@ -132,6 +104,34 @@ public class StudyPlanService {
                 day,BigDecimal.valueOf((double)review.get("priority")+Math.max(0,7L*ChronoUnit.DAYS.between(due,weekStart))),
                 rationale,sequence,review.get("title"),review.get("contestName"));
             weeklyRemaining-=25;total+=25;used.merge(day,25,Integer::sum);
+        }
+        List<Candidate> queue=new ArrayList<>(candidates);
+        // Round-robin: cada dia recebe blocos de candidatos diferentes antes de repetir o ciclo.
+        for(LocalDate day=weekStart;!day.isAfter(weekStart.plusDays(6))&&weeklyRemaining>=25;day=day.plusDays(1)){
+            int dayRemaining=availability.dailyCapacity().getOrDefault(day,0);
+            while(dayRemaining>=25&&weeklyRemaining>=25){
+                boolean allocated=false;
+                for(int i=0;i<queue.size();i++){
+                    Candidate c=queue.get(i);
+                    if(c.remaining().compareTo(BigDecimal.valueOf(25))<0)continue;
+                    int block=Math.min(50,Math.min(dayRemaining,weeklyRemaining));
+                    if(block>=50)block=50;else if(block>=25)block=25;else continue;
+                    if(c.remaining().compareTo(BigDecimal.valueOf(block))<0)block=25;
+                    if(c.remaining().compareTo(BigDecimal.valueOf(block))<0)continue;
+                    String kind=switch(c.goalType()){case "CONTENT"->"THEORY";case "ACTIVITY"->"QUESTIONS";default->"THEORY";};
+                    String rationale=c.rationale()+" Bloco sugerido de "+block+" minutos; a meta não representa domínio do conteúdo.";
+                    jdbc.update("""
+                        INSERT INTO app.study_plan_item(id,owner_id,plan_id,goal_id,contest_id,content_id,planned_date,planned_minutes,
+                          activity_kind,priority_score,rationale,sequence_order,goal_title_snapshot,content_title_snapshot,contest_name_snapshot,created_at)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,now())
+                        """,UUID.randomUUID(),owner,planId,c.goalId(),c.contestId(),c.contentId(),day,block,kind,c.score(),rationale,
+                        order.merge(day,1,Integer::sum)-1,c.goalTitle(),c.contentTitle(),c.contestName());
+                    queue.set(i,new Candidate(c.goalId(),c.contestId(),c.contentId(),c.goalTitle(),c.contentTitle(),c.contestName(),
+                        c.goalType(),c.remaining().subtract(BigDecimal.valueOf(block)),c.score(),c.rationale()));
+                    dayRemaining-=block;weeklyRemaining-=block;total+=block;used.merge(day,block,Integer::sum);allocated=true;break;
+                }
+                if(!allocated)break;
+            }
         }
         jdbc.update("UPDATE app.study_plan SET planned_minutes=? WHERE owner_id=? AND id=?",total,owner,planId);
         return get(owner,planId);
