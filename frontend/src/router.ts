@@ -9,6 +9,8 @@ export const router = createRouter({
     { path: '/planning', name: 'planning', component: () => import('./views/PlanningView.vue'), meta: { requiresAuth: true } },
     { path: '/activities', name: 'activities', component: () => import('./views/ActivitiesView.vue'), meta: { requiresAuth: true } },
     { path: '/reviews', name: 'reviews', component: () => import('./views/ReviewsView.vue'), meta: { requiresAuth: true } },
+    { path: '/library', name: 'library', component: () => import('./views/LibraryView.vue'), meta: { requiresAuth: true } },
+    { path: '/goals', name: 'goals', component: () => import('./views/GoalsView.vue'), meta: { requiresAuth: true } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
