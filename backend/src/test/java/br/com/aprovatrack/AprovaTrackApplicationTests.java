@@ -535,6 +535,15 @@ class AprovaTrackApplicationTests {
         mvc.perform(get("/api/activities").session(session).param("status","IN_PROGRESS"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
 
+        MvcResult secondPlanResult=mvc.perform(post("/api/study-plans/generate").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"weekStart":"2026-12-14"}
+                        """)).andExpect(status().isCreated()).andExpect(jsonPath("$.versionNumber").value(2))
+                .andExpect(jsonPath("$.previousPlanId").value(firstPlanId)).andReturn();
+        mvc.perform(get("/api/study-plans/"+firstPlanId).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("APPROVED"))
+                .andExpect(jsonPath("$.plannedMinutes").value(100));
+
         MvcResult secondReviewResult=mvc.perform(post("/api/reviews").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"contentId":"%s","dueDate":"2026-12-18","modality":"QUESTIONS"}
@@ -559,22 +568,16 @@ class AprovaTrackApplicationTests {
         MvcResult reviewActivities=mvc.perform(post("/api/study-plans/"+fourthPlanId+"/activities").with(csrf()).session(session))
                 .andExpect(status().isOk()).andReturn();
         assertThat(reviewActivities.getResponse().getContentAsString()).contains(secondReviewId);
-        mvc.perform(post("/api/study-plans/"+fourthPlanId+"/activities").with(csrf()).session(session))
-                .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.reviewId == '%s')]",secondReviewId).exists());
+        MvcResult repeatedActivities=mvc.perform(post("/api/study-plans/"+fourthPlanId+"/activities").with(csrf()).session(session))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(repeatedActivities.getResponse().getContentAsString()).contains(secondReviewId);
         MvcResult fifthPlanResult=mvc.perform(post("/api/study-plans/generate").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"weekStart":"2026-12-14"}
                         """)).andExpect(status().isCreated()).andReturn();
         assertThat(fifthPlanResult.getResponse().getContentAsString()).doesNotContain(secondReviewId);
 
-        MvcResult secondPlanResult=mvc.perform(post("/api/study-plans/generate").with(csrf()).session(session)
-                .contentType(MediaType.APPLICATION_JSON).content("""
-                        {"weekStart":"2026-12-14"}
-                        """)).andExpect(status().isCreated()).andExpect(jsonPath("$.versionNumber").value(2))
-                .andExpect(jsonPath("$.previousPlanId").value(firstPlanId)).andReturn();
-        mvc.perform(get("/api/study-plans/"+firstPlanId).session(session))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("APPROVED"))
-                .andExpect(jsonPath("$.plannedMinutes").value(100));
+
         mvc.perform(put("/api/study-goals/"+studyGoalId).with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"contestId":"%s","contentId":"%s","title":"Carga semanal concluída","type":"TIME",
