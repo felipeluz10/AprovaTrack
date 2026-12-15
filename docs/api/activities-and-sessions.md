@@ -10,6 +10,7 @@
 - `POST /api/study-plans/{planId}/activities`: cria atividades dos itens do plano aprovado. Operação idempotente.
 - `GET /api/activities?planId=&status=`: lista atividades, opcionalmente filtradas.
 - `GET /api/activities/{id}`: detalhe e tempo ativo acumulado.
+- `GET /api/activities/{id}/current-session`: recupera a sessão RUNNING/PAUSED da atividade, ou null.
 - `PUT /api/activities/{id}/status`: altera status para PENDING, PLANNED, PARTIAL, POSTPONED, CANCELED ou COMPLETED.
 - `POST /api/activities/{id}/sessions`: inicia nova sessão.
 - `GET /api/study-sessions/{id}`: consulta sessão e duração ativa.
