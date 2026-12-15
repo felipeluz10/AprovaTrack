@@ -12,6 +12,7 @@
 - [ADR-003 — Autenticação e identidade](decisions/ADR-003-authentication.md)
 
 ## APIs implementadas
+- [Biblioteca de conhecimento](api/library.md)
 - [Materiais de estudo](api/study-materials.md)
 - [Concursos e editais versionados](api/contests-and-notices.md)
 - [Mapeamento edital ↔ conteúdos](api/notice-content-mappings.md)
