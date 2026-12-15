@@ -2,16 +2,17 @@
 import { computed, onMounted, ref } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { api } from '../api/http'
+import { availabilityExceptionPayload, availabilitySettingsPayload, availabilityWindowPayload } from '../profileSetup.js'
 interface ProfessionalGoal{id:string;title:string;area:string|null;description:string|null;priority:number;status:string;targetDate:string|null;primary:boolean}
-interface Settings{availabilityType:string;weeklyMaxMinutes:number;dailyTargetMinutes:number;dailyMaxMinutes:number;bufferPercent:number}
-interface WindowItem{id:string;dayOfWeek:number;startTime:string;endTime:string;preference:string}
+interface Settings{availabilityType:'FIXED'|'FLEXIBLE'|'HYBRID';weeklyMaxMinutes:number;dailyTargetMinutes:number;dailyMaxMinutes:number;bufferPercent:number}
+interface WindowItem{id:string;dayOfWeek:number;startTime:string;endTime:string;preference:'PREFERRED'|'POSSIBLE'|'PROHIBITED'}
 interface ExceptionItem{id:string;date:string;type:string;startTime:string|null;endTime:string|null;note:string|null}
 const auth=useAuthStore(),goals=ref<ProfessionalGoal[]>([]),windows=ref<WindowItem[]>([]),restDays=ref<number[]>([]),exceptions=ref<ExceptionItem[]>([])
 const settings=ref<Settings>({availabilityType:'HYBRID',weeklyMaxMinutes:0,dailyTargetMinutes:0,dailyMaxMinutes:0,bufferPercent:15})
 const loading=ref(true),busy=ref(false),error=ref(''),notice=ref('')
 const goalTitle=ref(''),goalArea=ref(''),goalPriority=ref(3),goalDate=ref(''),goalDescription=ref('')
-const day=ref(1),startTime=ref('19:00'),endTime=ref('21:00'),preference=ref('PREFERRED')
-const exceptionDate=ref(''),exceptionType=ref('UNAVAILABLE'),exceptionStart=ref(''),exceptionEnd=ref(''),exceptionNote=ref('')
+const day=ref(1),startTime=ref('19:00'),endTime=ref('21:00'),preference=ref<'PREFERRED'|'POSSIBLE'|'PROHIBITED'>('PREFERRED')
+const exceptionDate=ref(''),exceptionType=ref<'UNAVAILABLE'|'ADDITIONAL'>('UNAVAILABLE'),exceptionStart=ref(''),exceptionEnd=ref(''),exceptionNote=ref('')
 const dayNames=['','Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo']
 const effectiveWeekly=computed(()=>Math.floor(settings.value.weeklyMaxMinutes*(1-settings.value.bufferPercent/100)))
 const hours=(m:number)=>(m/60).toFixed(1).replace('.',',')
@@ -20,11 +21,11 @@ async function createGoal(){busy.value=true;error.value='';try{await api('/api/p
 async function setPrimary(g:ProfessionalGoal){busy.value=true;try{await api('/api/profile/goals/'+g.id+'/primary',{method:'PUT'});await load();notice.value='Objetivo principal atualizado.'}catch(e){error.value=e instanceof Error?e.message:'Falha ao definir objetivo principal.'}finally{busy.value=false}}
 async function updateGoal(g:ProfessionalGoal,status:string){busy.value=true;try{await api('/api/profile/goals/'+g.id,{method:'PUT',body:JSON.stringify({title:g.title,area:g.area,description:g.description,priority:g.priority,status,targetDate:g.targetDate})});await load()}catch(e){error.value=e instanceof Error?e.message:'Falha ao atualizar objetivo.'}finally{busy.value=false}}
 async function archiveGoal(g:ProfessionalGoal){if(!window.confirm('Arquivar objetivo profissional?'))return;busy.value=true;try{await api('/api/profile/goals/'+g.id+'/archive',{method:'POST'});await load()}catch(e){error.value=e instanceof Error?e.message:'Falha ao arquivar objetivo.'}finally{busy.value=false}}
-async function saveSettings(){busy.value=true;error.value='';try{settings.value=await api<Settings>('/api/profile/availability',{method:'PUT',body:JSON.stringify(settings.value)});notice.value='Disponibilidade atualizada.'}catch(e){error.value=e instanceof Error?e.message:'Falha ao salvar disponibilidade.'}finally{busy.value=false}}
-async function addWindow(){busy.value=true;error.value='';try{await api('/api/profile/availability/windows',{method:'POST',body:JSON.stringify({dayOfWeek:day.value,startTime:startTime.value,endTime:endTime.value,preference:preference.value})});windows.value=await api<WindowItem[]>('/api/profile/availability/windows');notice.value='Janela semanal adicionada.'}catch(e){error.value=e instanceof Error?e.message:'Falha ao adicionar janela.'}finally{busy.value=false}}
+async function saveSettings(){busy.value=true;error.value='';try{settings.value=await api<Settings>('/api/profile/availability',{method:'PUT',body:JSON.stringify(availabilitySettingsPayload(settings.value))});notice.value='Disponibilidade atualizada.'}catch(e){error.value=e instanceof Error?e.message:'Falha ao salvar disponibilidade.'}finally{busy.value=false}}
+async function addWindow(){busy.value=true;error.value='';try{await api('/api/profile/availability/windows',{method:'POST',body:JSON.stringify(availabilityWindowPayload({dayOfWeek:day.value,startTime:startTime.value,endTime:endTime.value,preference:preference.value}))});windows.value=await api<WindowItem[]>('/api/profile/availability/windows');notice.value='Janela semanal adicionada.'}catch(e){error.value=e instanceof Error?e.message:'Falha ao adicionar janela.'}finally{busy.value=false}}
 async function deleteWindow(w:WindowItem){busy.value=true;try{await api('/api/profile/availability/windows/'+w.id,{method:'DELETE'});windows.value=windows.value.filter(x=>x.id!==w.id)}catch(e){error.value=e instanceof Error?e.message:'Falha ao remover janela.'}finally{busy.value=false}}
 async function toggleRest(d:number){busy.value=true;error.value='';try{const rest=!restDays.value.includes(d);await api('/api/profile/availability/rest-days',{method:'PUT',body:JSON.stringify({dayOfWeek:d,rest})});restDays.value=rest? [...restDays.value,d]:restDays.value.filter(x=>x!==d)}catch(e){error.value=e instanceof Error?e.message:'Falha ao atualizar dia de descanso.'}finally{busy.value=false}}
-async function addException(){busy.value=true;error.value='';try{await api('/api/profile/availability/exceptions',{method:'POST',body:JSON.stringify({date:exceptionDate.value,type:exceptionType.value,startTime:exceptionStart.value||null,endTime:exceptionEnd.value||null,note:exceptionNote.value||null})});exceptions.value=await api<ExceptionItem[]>('/api/profile/availability/exceptions');exceptionDate.value='';exceptionNote.value='';notice.value='Exceção registrada.'}catch(e){error.value=e instanceof Error?e.message:'Falha ao registrar exceção.'}finally{busy.value=false}}
+async function addException(){busy.value=true;error.value='';try{await api('/api/profile/availability/exceptions',{method:'POST',body:JSON.stringify(availabilityExceptionPayload({date:exceptionDate.value,type:exceptionType.value,startTime:exceptionStart.value,endTime:exceptionEnd.value,note:exceptionNote.value}))});exceptions.value=await api<ExceptionItem[]>('/api/profile/availability/exceptions');exceptionDate.value='';exceptionNote.value='';notice.value='Exceção registrada.'}catch(e){error.value=e instanceof Error?e.message:'Falha ao registrar exceção.'}finally{busy.value=false}}
 async function deleteException(e:ExceptionItem){busy.value=true;try{await api('/api/profile/availability/exceptions/'+e.id,{method:'DELETE'});exceptions.value=exceptions.value.filter(x=>x.id!==e.id)}catch(cause){error.value=cause instanceof Error?cause.message:'Falha ao remover exceção.'}finally{busy.value=false}}
 onMounted(load)
 </script>
