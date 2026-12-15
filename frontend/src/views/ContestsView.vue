@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { api } from '../api/http'
 interface Contest{id:string;name:string;organization:string|null;positionTitle:string|null;examiningBoard:string|null;sphere:string|null;location:string|null;administrativeStatus:string;strategicPriority:number;primary:boolean}
