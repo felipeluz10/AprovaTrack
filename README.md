@@ -19,7 +19,7 @@ O MVP já possui uma API funcional e um primeiro frontend navegável.
 - Vue 3, TypeScript, Vite, Vue Router e Pinia.
 - Login e recuperação de sessão.
 - Dashboard inicial conectado à API.
-- Frontend: biblioteca de conteúdos e disciplinas, metas com progresso, planejamento semanal, execução de atividades, cronômetro com recuperação, evidências e gestão/conclusão de revisões adaptativas.
+- Frontend: concursos e editais versionados, mapeamento de requisitos para conteúdos e cobertura, biblioteca de conteúdos/disciplinas, metas com progresso, planejamento semanal, execução de atividades e revisões adaptativas.
 
 ## Stack
 

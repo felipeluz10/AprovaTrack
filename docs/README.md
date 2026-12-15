@@ -16,6 +16,7 @@
 - [Materiais de estudo](api/study-materials.md)
 - [Concursos e editais versionados](api/contests-and-notices.md)
 - [Mapeamento edital ↔ conteúdos](api/notice-content-mappings.md)
+- [Mapeamento edital ↔ conteúdos](api/notice-content-mappings.md)
 - [Cobertura ponderada do edital](api/notice-coverage.md)
 - [Perfil profissional e disponibilidade](api/professional-profile-and-availability.md)
 - [Metas de estudo](api/study-goals.md)

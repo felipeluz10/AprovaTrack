@@ -11,6 +11,8 @@ export const router = createRouter({
     { path: '/reviews', name: 'reviews', component: () => import('./views/ReviewsView.vue'), meta: { requiresAuth: true } },
     { path: '/library', name: 'library', component: () => import('./views/LibraryView.vue'), meta: { requiresAuth: true } },
     { path: '/goals', name: 'goals', component: () => import('./views/GoalsView.vue'), meta: { requiresAuth: true } },
+    { path: '/contests', name: 'contests', component: () => import('./views/ContestsView.vue'), meta: { requiresAuth: true } },
+    { path: '/contests', name: 'contests', component: () => import('./views/ContestsView.vue'), meta: { requiresAuth: true } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
