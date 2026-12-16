@@ -41,7 +41,7 @@ public class StudyActivityService {
         return list(owner,planId,null);
     }
 
-    @Transactional(readOnly=true)
+    @Transactional
     public List<Activity> list(UUID owner,UUID planId,String status){
         recoverStaleSessions(owner);
         return jdbc.query("""
@@ -109,7 +109,7 @@ public class StudyActivityService {
         jdbc.update("UPDATE app.study_session SET status='COMPLETED',ended_at=?,paused_at=NULL WHERE owner_id=? AND id=?",now,owner,id);
         return getSession(owner,id);
     }
-    @Transactional(readOnly=true)
+    @Transactional
     public Session getSession(UUID owner,UUID id){
         recoverStaleSessions(owner);
         return jdbc.query("""
@@ -121,7 +121,7 @@ public class StudyActivityService {
                 rs.getObject(2,UUID.class),rs.getString(3),rs.getTimestamp(4).toInstant(),
                 rs.getTimestamp(5)==null?null:rs.getTimestamp(5).toInstant(),rs.getTimestamp(6)==null?null:rs.getTimestamp(6).toInstant(),rs.getLong(7));},owner,id);
     }
-    @Transactional(readOnly=true)
+    @Transactional
     public Session getCurrentSession(UUID owner,UUID activityId){
         recoverStaleSessions(owner);
         get(owner,activityId);
