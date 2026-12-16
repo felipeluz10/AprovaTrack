@@ -454,8 +454,8 @@ class AprovaTrackApplicationTests {
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"plannedDate":"2026-12-15","plannedMinutes":45,"sequenceOrder":4}
                         """)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[0].plannedDate").value("2026-12-15"))
-                .andExpect(jsonPath("$.items[0].plannedMinutes").value(45));
+                .andExpect(jsonPath("$.plannedMinutes").value(95))
+                .andExpect(jsonPath("$.items.length()").value(2));
         mvc.perform(put("/api/study-plans/"+firstPlanId+"/items/"+firstItemId).with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"plannedDate":"2026-12-14","plannedMinutes":50,"sequenceOrder":0}
