@@ -613,10 +613,11 @@ class AprovaTrackApplicationTests {
                         {"weekStart":"2026-12-14"}
                         """)).andExpect(status().isCreated()).andReturn();
         assertThat(fifthPlanResult.getResponse().getContentAsString()).doesNotContain(secondReviewId);
-        var fifthPlan = new com.fasterxml.jackson.databind.ObjectMapper()
-                .readTree(fifthPlanResult.getResponse().getContentAsString());
-        String fifthPlanId = fifthPlan.get("id").asText();
-        String fifthItemId = fifthPlan.get("items").get(0).get("id").asText();
+        String fifthPlanJson = fifthPlanResult.getResponse().getContentAsString();
+        String fifthPlanId = fifthPlanJson.substring(fifthPlanJson.indexOf("\"id\":\"") + 6,
+                fifthPlanJson.indexOf("\"", fifthPlanJson.indexOf("\"id\":\"") + 6));
+        String fifthItemId = fifthPlanJson.substring(fifthPlanJson.indexOf("\"id\":\"", fifthPlanJson.indexOf("\"items\"")) + 6,
+                fifthPlanJson.indexOf("\"", fifthPlanJson.indexOf("\"id\":\"", fifthPlanJson.indexOf("\"items\"")) + 6));
         mvc.perform(delete("/api/study-plans/"+fifthPlanId+"/items/"+fifthItemId).with(csrf()).session(session))
                 .andExpect(status().isNoContent());
         mvc.perform(get("/api/study-plans/"+fifthPlanId).session(session))
