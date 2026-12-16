@@ -31,3 +31,59 @@ jobs:
           grep -q '^/backups/$' .gitignore
           grep -q 'pg_dump' infrastructure/backup.sh
           grep -q 'pg_restore' infrastructure/restore.sh
+
+  restore-integration:
+    name: Exercise backup and destructive restore against isolated PostgreSQL
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Start isolated PostgreSQL
+        run: |
+          cat > /tmp/aprovatrack-compose.yaml <<'YAML'
+          services:
+            postgres:
+              image: postgres:18
+              environment:
+                POSTGRES_DB: aprovatrack_restore_test
+                POSTGRES_USER: aprovatrack
+                POSTGRES_PASSWORD: restore-test-only
+              healthcheck:
+                test: ["CMD-SHELL", "pg_isready -U aprovatrack -d aprovatrack_restore_test"]
+                interval: 2s
+                timeout: 3s
+                retries: 30
+          YAML
+          docker compose -f /tmp/aprovatrack-compose.yaml up -d --wait
+      - name: Verify backup and restore round trip
+        env:
+          COMPOSE_FILE: /tmp/aprovatrack-compose.yaml
+          ENV_FILE: /tmp/aprovatrack-no-env
+          POSTGRES_DB: aprovatrack_restore_test
+          POSTGRES_USER: aprovatrack
+          BACKUP_DIR: /tmp/aprovatrack-backups
+          BACKUP_LOG: /tmp/aprovatrack-backups/backup.log
+        run: |
+          docker compose -f "$COMPOSE_FILE" exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE TABLE public.backup_probe (id integer PRIMARY KEY, value text NOT NULL);
+          INSERT INTO public.backup_probe VALUES (1, 'before-backup');
+          SQL
+
+          bash infrastructure/backup.sh
+          BACKUP_FILE="$(find "$BACKUP_DIR" -maxdepth 1 -type f -name 'aprovatrack-*.dump' -print -quit)"
+          test -n "$BACKUP_FILE"
+          test -s "$BACKUP_FILE"
+          test -s "$BACKUP_FILE.sha256"
+
+          docker compose -f "$COMPOSE_FILE" exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 <<'SQL'
+          TRUNCATE public.backup_probe;
+          INSERT INTO public.backup_probe VALUES (2, 'after-backup');
+          SQL
+
+          printf 'RESTAURAR-%s\n' "$POSTGRES_DB" | bash infrastructure/restore.sh "$BACKUP_FILE"
+
+          RESTORED="$(docker compose -f "$COMPOSE_FILE" exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT id || ':' || value FROM public.backup_probe")"
+          test "$RESTORED" = "1:before-backup"
+      - name: Stop isolated PostgreSQL
+        if: always()
+        run: docker compose -f /tmp/aprovatrack-compose.yaml down -v
