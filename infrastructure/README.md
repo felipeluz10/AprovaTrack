@@ -41,3 +41,19 @@ docker compose -f infrastructure/compose.yaml down -v
 ## CI
 
 O workflow `.github/workflows/backend-ci.yml` executa build e testes do backend com Java 25 e PostgreSQL 18 em pushes e pull requests que alterem o backend ou o próprio workflow. Os testes de integração usam Testcontainers e não dependem de um serviço PostgreSQL compartilhado no runner.
+
+## Backup e restauração
+
+Backup manual, validado e com retenção padrão de 14 dias:
+
+```bash
+bash infrastructure/backup.sh
+```
+
+Restauração destrutiva com confirmação explícita:
+
+```bash
+bash infrastructure/restore.sh backups/aprovatrack-AAAAMMDDTHHMMSSZ.dump
+```
+
+Consulte [backup, exportação e restauração](../docs/operations/backup-and-restore.md) para agendamento diário, retenção, checksum e cuidados operacionais. Os arquivos locais em `backups/` são ignorados pelo Git.
