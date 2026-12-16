@@ -37,6 +37,12 @@ public class AuthController {
             @NotBlank @Size(max=128) String password) {}
     public record UserResponse(UUID id, String email, String displayName) {}
     public record CsrfResponse(String token) {}
+    public record BootstrapStatus(boolean available) {}
+
+    @GetMapping("/bootstrap/status")
+    public BootstrapStatus bootstrapStatus() {
+        return new BootstrapStatus(identities.bootstrapAvailable());
+    }
 
     @GetMapping("/csrf")
     public CsrfResponse csrf(CsrfToken token) { return new CsrfResponse(token.getToken()); }
