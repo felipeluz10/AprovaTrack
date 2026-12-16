@@ -1,9 +1,16 @@
 const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 let csrfToken: string | null = null
 
+export class ApiError extends Error {
+  constructor(message: string, public readonly status: number) {
+    super(message)
+    this.name = 'ApiError'
+  }
+}
+
 async function refreshCsrf(): Promise<void> {
   const response = await fetch(`${baseUrl}/api/auth/csrf`, { credentials: 'include' })
-  if (!response.ok) throw new Error('Não foi possível iniciar uma sessão segura.')
+  if (!response.ok) throw new ApiError('Não foi possível iniciar uma sessão segura.', response.status)
   const body = await response.json() as { token: string }
   csrfToken = body.token
 }
@@ -22,17 +29,13 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   })
   if (!response.ok) {
     const body = await response.json().catch(() => null) as { detail?: string; message?: string } | null
-    if (response.status === 401) {
-      const message = path === '/api/auth/login'
-        ? 'E-mail ou senha inválidos. Confira suas credenciais.'
-        : path === '/api/auth/me'
-          ? 'Não há uma sessão autenticada.'
+    const fallback = response.status === 401
+      ? path === '/api/auth/login' ? 'E-mail ou senha inválidos. Confira suas credenciais.'
+        : path === '/api/auth/me' ? 'Não há uma sessão autenticada.'
           : 'Sua sessão expirou. Entre novamente.'
-      const error = new Error(body?.detail ?? body?.message ?? message) as Error & { status: number }
-      error.status = 401
-      throw error
-    }
-    throw new Error(body?.detail ?? body?.message ?? `Falha na API (${response.status}).`)
+      : response.status === 403 ? 'Você não tem permissão para realizar esta ação.'
+        : `Falha na API (${response.status}).`
+    throw new ApiError(body?.detail ?? body?.message ?? fallback, response.status)
   }
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
