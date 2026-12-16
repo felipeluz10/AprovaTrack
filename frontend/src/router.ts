@@ -10,6 +10,7 @@ export const router = createRouter({
     { path: '/activities', name: 'activities', component: () => import('./views/ActivitiesView.vue'), meta: { requiresAuth: true } },
     { path: '/reviews', name: 'reviews', component: () => import('./views/ReviewsView.vue'), meta: { requiresAuth: true } },
     { path: '/library', name: 'library', component: () => import('./views/LibraryView.vue'), meta: { requiresAuth: true } },
+    { path: '/materials', name: 'materials', component: () => import('./views/MaterialsView.vue'), meta: { requiresAuth: true } },
     { path: '/goals', name: 'goals', component: () => import('./views/GoalsView.vue'), meta: { requiresAuth: true } },
     { path: '/contests', name: 'contests', component: () => import('./views/ContestsView.vue'), meta: { requiresAuth: true } },
     { path: '/settings', name: 'settings', component: () => import('./views/SettingsView.vue'), meta: { requiresAuth: true } },
