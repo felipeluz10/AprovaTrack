@@ -8,7 +8,6 @@ interface Material { id:string; title:string; type:MaterialType; authorOrganizat
 interface Content { id:string; name:string; description:string|null }
 interface Depth { id:string; contentId:string; code:string; name:string; sequenceOrder:number }
 interface Progress { status:'NOT_STARTED'|'IN_PROGRESS'|'COMPLETED'; progressPercent:number }
-interface Association { materialId:string; role:string; sequenceOrder:number; recommendationNote:string|null; title:string; type:MaterialType }
 const auth=useAuthStore()
 const materials=ref<Material[]>([]), contents=ref<Content[]>([]), depths=ref<Depth[]>([])
 const query=ref(''), typeFilter=ref(''), selected=ref<Material|null>(null)
@@ -17,7 +16,6 @@ const showForm=ref(false), editingId=ref<string|null>(null)
 const title=ref(''), type=ref<MaterialType>('BOOK'), authorOrganization=ref(''), description=ref(''), externalUrl=ref(''), editionVersion=ref(''), languageCode=ref('pt-BR'), notes=ref('')
 const selectedContentId=ref(''), selectedDepthId=ref(''), role=ref('COMPLEMENTARY'), recommendationNote=ref('')
 const progress=ref<Progress>({status:'NOT_STARTED',progressPercent:0})
-const contentAssociations=ref<Association[]>([]), depthAssociations=ref<Association[]>([])
 const types: {value:MaterialType;label:string}[]=[
  {value:'BOOK',label:'Livro'},{value:'CHAPTER',label:'Capítulo'},{value:'HANDOUT',label:'Apostila'},{value:'VIDEO',label:'Vídeo'},
  {value:'COURSE',label:'Curso'},{value:'ARTICLE',label:'Artigo'},{value:'DOCUMENTATION',label:'Documentação'},{value:'EXTERNAL_LINK',label:'Link externo'}
@@ -57,12 +55,7 @@ async function saveMaterial(){
 async function selectMaterial(m:Material){
  selected.value=m;error.value=''
  try{
-  const [p,ca,da]=await Promise.all([
-   api<Progress>('/api/library/materials/'+m.id+'/progress'),
-   api<Association[]>('/api/library/contents/'+(selectedContentId.value||'00000000-0000-0000-0000-000000000000')+'/materials').catch(()=>[]),
-   selectedDepthId.value?api<Association[]>('/api/library/depths/'+selectedDepthId.value+'/materials').catch(()=>[]):Promise.resolve([])
-  ])
-  progress.value=p;contentAssociations.value=ca;depthAssociations.value=da
+  progress.value=await api<Progress>('/api/library/materials/'+m.id+'/progress')
  }catch(e){error.value=e instanceof Error?e.message:'Não foi possível carregar os detalhes.'}
 }
 async function loadDepths(){depths.value=selectedContentId.value?await api<Depth[]>('/api/library/contents/'+selectedContentId.value+'/depths'):[];selectedDepthId.value=''}
