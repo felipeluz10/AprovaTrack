@@ -116,7 +116,7 @@ async function selectMaterial(m:Material){
   progress.value=await api<Progress>('/api/library/materials/'+m.id+'/progress');await loadReading()
  }catch(e){error.value=e instanceof Error?e.message:'Não foi possível carregar os detalhes.'}
 }
-async function loadDepths(){depths.value=selectedContentId.value?await api<Depth[]>('/api/library/contents/'+selectedContentId.value+'/depths'):[];selectedDepthId.value=''}
+async function loadDepths(){depths.value=selectedContentId.value?await api<Depth[]>('/api/library/contents/'+selectedContentId.value+'/depths'):[];selectedDepthId.value='';if(selected.value)await loadReading()}
 async function associateContent(){
  if(!selected.value||!selectedContentId.value)return
  busy.value=true;try{await api('/api/library/contents/'+selectedContentId.value+'/materials/'+selected.value.id,{method:'PUT',body:JSON.stringify({role:role.value,recommendationNote:recommendationNote.value||null})});await selectMaterial(selected.value);notice.value='Material associado ao conteúdo.'}
