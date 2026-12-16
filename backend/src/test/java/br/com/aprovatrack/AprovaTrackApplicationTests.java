@@ -1,7 +1,6 @@
 package br.com.aprovatrack;
 
 import org.junit.jupiter.api.Test;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -28,7 +27,6 @@ class AprovaTrackApplicationTests {
             .withDatabaseName("aprovatrack_test").withUsername("aprovatrack").withPassword("aprovatrack_test");
     @Autowired JdbcTemplate jdbcTemplate;
     @Autowired MockMvc mvc;
-    @Autowired ObjectMapper objectMapper;
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
@@ -62,8 +60,9 @@ class AprovaTrackApplicationTests {
                 """;
         MvcResult csrfResult = mvc.perform(get("/api/auth/csrf"))
                 .andExpect(status().isOk()).andReturn();
-        String csrfToken = objectMapper.readTree(csrfResult.getResponse().getContentAsString())
-                .get("token").asText();
+        String csrfJson = csrfResult.getResponse().getContentAsString();
+        String csrfToken = csrfJson.substring(csrfJson.indexOf("\"token\":\"") + 9,
+                csrfJson.indexOf("\"", csrfJson.indexOf("\"token\":\"") + 9));
         var anonymousSession = (org.springframework.mock.web.MockHttpSession) csrfResult.getRequest().getSession(false);
         assertThat(anonymousSession).isNotNull();
 
