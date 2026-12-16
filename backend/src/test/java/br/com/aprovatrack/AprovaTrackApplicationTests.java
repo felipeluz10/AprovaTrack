@@ -452,7 +452,7 @@ class AprovaTrackApplicationTests {
         String firstItemId=firstPlanJson.substring(firstItemStart,firstPlanJson.indexOf("\"",firstItemStart));
         mvc.perform(put("/api/study-plans/"+firstPlanId+"/items/"+firstItemId).with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
-                        {"plannedDate":"2026-12-15","plannedMinutes":45,"sequenceOrder":4}
+                        {"plannedDate":"2026-12-14","plannedMinutes":45,"sequenceOrder":4}
                         """)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.plannedMinutes").value(95))
                 .andExpect(jsonPath("$.items.length()").value(2));
