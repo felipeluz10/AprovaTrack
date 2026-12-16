@@ -32,7 +32,7 @@ public class SecurityConfiguration {
                     .sessionFixation(f -> f.changeSessionId()))
             .csrf(c -> c.csrfTokenRepository(new HttpSessionCsrfTokenRepository()))
             .authorizeHttpRequests(a -> a
-                    .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/api/auth/bootstrap/status").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/auth/bootstrap", "/api/auth/login").permitAll()
                     .requestMatchers("/actuator/health/**").permitAll()
                     .anyRequest().authenticated())

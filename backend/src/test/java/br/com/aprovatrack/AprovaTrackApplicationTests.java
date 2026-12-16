@@ -54,6 +54,8 @@ class AprovaTrackApplicationTests {
     }
 
     @Test void bootstrapsAuthenticatesAndManagesLibraryForTheAuthenticatedOwner() throws Exception {
+        mvc.perform(get("/api/auth/bootstrap/status")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value(true));
         String bootstrap = """
                 {"token":"test-only-bootstrap-secret","email":"Study.User@example.com",
                  "displayName":"Study User","password":"a-long-test-password-2026"}
@@ -70,6 +72,8 @@ class AprovaTrackApplicationTests {
                 .header("X-CSRF-TOKEN", csrfToken)
                 .contentType(MediaType.APPLICATION_JSON).content(bootstrap))
                 .andExpect(status().isCreated());
+        mvc.perform(get("/api/auth/bootstrap/status")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.available").value(false));
         String hash = jdbcTemplate.queryForObject("SELECT password_hash FROM app.user_account", String.class);
         assertThat(hash).startsWith("{bcrypt}").doesNotContain("a-long-test-password-2026");
         mvc.perform(post("/api/auth/bootstrap").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(bootstrap))

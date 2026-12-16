@@ -20,6 +20,11 @@ public class IdentityService {
             @Value("${app.security.bootstrap-token:}") String bootstrapToken) {
         this.users=users; this.encoder=encoder; this.bootstrapToken=bootstrapToken;
     }
+    @Transactional(readOnly = true)
+    public boolean bootstrapAvailable() {
+        return !bootstrapToken.isBlank() && users.count() == 0;
+    }
+
     @Transactional
     public UserAccountEntity bootstrap(String token, String email, String displayName, String password) {
         if (bootstrapToken.isBlank() || token==null || !MessageDigest.isEqual(
