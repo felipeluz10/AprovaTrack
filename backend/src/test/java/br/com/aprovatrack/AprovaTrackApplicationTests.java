@@ -579,7 +579,16 @@ class AprovaTrackApplicationTests {
                 .andExpect(jsonPath("$.previousPlanId").value(firstPlanId)).andReturn();
         mvc.perform(get("/api/study-plans/"+firstPlanId).session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("APPROVED"))
-                .andExpect(jsonPath("$.plannedMinutes").value(100));
+                .andExpect(jsonPath("$.plannedMinutes").value(100))
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].contentTitleSnapshot").value("Normalização"));
+        String secondPlanJson=secondPlanResult.getResponse().getContentAsString();
+        assertThat(secondPlanJson).contains("\"generationReason\":\"REPLAN\"");
+        assertThat(secondPlanJson).contains("\"previousPlanId\":\""+firstPlanId+"\"");
+        mvc.perform(get("/api/study-plans").param("weekStart","2026-12-14").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].versionNumber").value(2))
+                .andExpect(jsonPath("$[1].versionNumber").value(1));
 
         MvcResult secondReviewResult=mvc.perform(post("/api/reviews").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
