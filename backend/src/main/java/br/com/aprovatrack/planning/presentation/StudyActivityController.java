@@ -39,6 +39,8 @@ public class StudyActivityController {
     public ResponseEntity<StudyActivityService.Session> start(@AuthenticationPrincipal IdentityPrincipal user,@PathVariable UUID id){
         return ResponseEntity.status(HttpStatus.CREATED).body(service.start(user.userId(),id));
     }
+    @PostMapping("/api/study-sessions/{id}/heartbeat")
+    public StudyActivityService.Session heartbeat(@AuthenticationPrincipal IdentityPrincipal user,@PathVariable UUID id){return service.heartbeat(user.userId(),id);}
     @PostMapping("/api/study-sessions/{id}/pause")
     public StudyActivityService.Session pause(@AuthenticationPrincipal IdentityPrincipal user,@PathVariable UUID id){return service.pause(user.userId(),id);}
     @PostMapping("/api/study-sessions/{id}/resume")
