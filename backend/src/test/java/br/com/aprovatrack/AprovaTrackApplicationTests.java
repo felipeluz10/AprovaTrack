@@ -58,7 +58,17 @@ class AprovaTrackApplicationTests {
                 {"token":"test-only-bootstrap-secret","email":"Study.User@example.com",
                  "displayName":"Study User","password":"a-long-test-password-2026"}
                 """;
-        mvc.perform(post("/api/auth/bootstrap").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(bootstrap))
+        MvcResult csrfResult = mvc.perform(get("/api/auth/csrf"))
+                .andExpect(status().isOk()).andReturn();
+        String csrfJson = csrfResult.getResponse().getContentAsString();
+        String csrfToken = csrfJson.substring(csrfJson.indexOf("\"token\":\"") + 9,
+                csrfJson.indexOf("\"", csrfJson.indexOf("\"token\":\"") + 9));
+        var anonymousSession = (org.springframework.mock.web.MockHttpSession) csrfResult.getRequest().getSession(false);
+        assertThat(anonymousSession).isNotNull();
+
+        mvc.perform(post("/api/auth/bootstrap").session(anonymousSession)
+                .header("X-CSRF-TOKEN", csrfToken)
+                .contentType(MediaType.APPLICATION_JSON).content(bootstrap))
                 .andExpect(status().isCreated());
         String hash = jdbcTemplate.queryForObject("SELECT password_hash FROM app.user_account", String.class);
         assertThat(hash).startsWith("{bcrypt}").doesNotContain("a-long-test-password-2026");
@@ -68,8 +78,18 @@ class AprovaTrackApplicationTests {
         String login = """
                 {"email":"STUDY.USER@example.com","password":"a-long-test-password-2026"}
                 """;
-        MvcResult loginResult = mvc.perform(post("/api/auth/login").with(csrf())
-                .contentType(MediaType.APPLICATION_JSON).content(login)).andExpect(status().isOk()).andReturn();
+        mvc.perform(post("/api/auth/login").session(anonymousSession)
+                .header("X-CSRF-TOKEN", csrfToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"email":"STUDY.USER@example.com","password":"incorrect-password"}
+                        """))
+                .andExpect(status().isUnauthorized());
+
+        MvcResult loginResult = mvc.perform(post("/api/auth/login").session(anonymousSession)
+                .header("X-CSRF-TOKEN", csrfToken)
+                .contentType(MediaType.APPLICATION_JSON).content(login))
+                .andExpect(status().isOk()).andReturn();
         var session = (org.springframework.mock.web.MockHttpSession) loginResult.getRequest().getSession(false);
         assertThat(session).isNotNull();
         mvc.perform(get("/api/auth/me").session(session)).andExpect(status().isOk());
