@@ -467,6 +467,8 @@ class AprovaTrackApplicationTests {
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"plannedDate":"2026-12-14","plannedMinutes":25}
                         """)).andExpect(status().isConflict());
+        mvc.perform(delete("/api/study-plans/"+firstPlanId+"/items/"+firstItemId).with(csrf()).session(session))
+                .andExpect(status().isConflict());
 
         MvcResult activitiesResult=mvc.perform(post("/api/study-plans/"+firstPlanId+"/activities").with(csrf()).session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2)).andReturn();
@@ -611,6 +613,14 @@ class AprovaTrackApplicationTests {
                         {"weekStart":"2026-12-14"}
                         """)).andExpect(status().isCreated()).andReturn();
         assertThat(fifthPlanResult.getResponse().getContentAsString()).doesNotContain(secondReviewId);
+        var fifthPlan = new com.fasterxml.jackson.databind.ObjectMapper()
+                .readTree(fifthPlanResult.getResponse().getContentAsString());
+        String fifthPlanId = fifthPlan.get("id").asText();
+        String fifthItemId = fifthPlan.get("items").get(0).get("id").asText();
+        mvc.perform(delete("/api/study-plans/"+fifthPlanId+"/items/"+fifthItemId).with(csrf()).session(session))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/study-plans/"+fifthPlanId).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1));
 
 
         mvc.perform(put("/api/study-goals/"+studyGoalId).with(csrf()).session(session)
