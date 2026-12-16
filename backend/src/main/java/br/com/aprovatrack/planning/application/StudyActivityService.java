@@ -20,6 +20,7 @@ public class StudyActivityService {
         long activeSeconds,Instant createdAt,Instant completedAt){}
     public record Session(UUID id,UUID activityId,String status,Instant startedAt,Instant pausedAt,Instant endedAt,long activeSeconds){}
     public record StatusRequest(String status){}
+    private static final long HEARTBEAT_TIMEOUT_SECONDS = 90;
 
     @Transactional
     public List<Activity> createFromApprovedPlan(UUID owner,UUID planId){
@@ -42,10 +43,11 @@ public class StudyActivityService {
 
     @Transactional(readOnly=true)
     public List<Activity> list(UUID owner,UUID planId,String status){
+        recoverStaleSessions(owner);
         return jdbc.query("""
             SELECT a.id,a.plan_id,a.plan_item_id,a.goal_id,a.contest_id,a.content_id,a.title,a.activity_kind,
               a.planned_date,a.planned_minutes,a.status,a.created_at,a.completed_at,a.review_id,
-              COALESCE((SELECT SUM(EXTRACT(EPOCH FROM (COALESCE(sg.ended_at,now())-sg.started_at))::bigint)
+              COALESCE((SELECT SUM(EXTRACT(EPOCH FROM (COALESCE(sg.ended_at,ss.last_heartbeat_at,sg.started_at)-sg.started_at))::bigint)
                 FROM app.study_session ss JOIN app.study_session_segment sg ON sg.session_id=ss.id AND sg.owner_id=ss.owner_id
                 WHERE ss.owner_id=a.owner_id AND ss.activity_id=a.id),0) active_seconds
             FROM app.study_activity a WHERE a.owner_id=? AND (CAST(? AS UUID) IS NULL OR a.plan_id=CAST(? AS UUID))
@@ -69,12 +71,13 @@ public class StudyActivityService {
     }
     @Transactional
     public Session start(UUID owner,UUID activityId){
+        recoverStaleSessions(owner);
         Activity a=get(owner,activityId);
         if(a.status().equals("COMPLETED")||a.status().equals("CANCELED"))throw conflict("Activity is not available for study");
         if(jdbc.queryForObject("SELECT COUNT(*) FROM app.study_session WHERE owner_id=? AND status='RUNNING'",Integer.class,owner)>0)
             throw conflict("Another study session is already running");
         UUID id=UUID.randomUUID();Timestamp now=Timestamp.from(Instant.now());
-        jdbc.update("INSERT INTO app.study_session(id,owner_id,activity_id,status,started_at) VALUES(?,?,?,'RUNNING',?)",id,owner,activityId,now);
+        jdbc.update("INSERT INTO app.study_session(id,owner_id,activity_id,status,started_at,last_heartbeat_at) VALUES(?,?,?,'RUNNING',?,?)",id,owner,activityId,now,now);
         jdbc.update("INSERT INTO app.study_session_segment(id,owner_id,session_id,started_at) VALUES(?,?,?,?)",UUID.randomUUID(),owner,id,now);
         jdbc.update("UPDATE app.study_activity SET status='IN_PROGRESS',updated_at=now() WHERE owner_id=? AND id=?",owner,activityId);
         return getSession(owner,id);
@@ -89,11 +92,12 @@ public class StudyActivityService {
     }
     @Transactional
     public Session resume(UUID owner,UUID id){
+        recoverStaleSessions(owner);
         Session s=getSession(owner,id);if(!s.status().equals("PAUSED"))throw conflict("Only paused sessions can be resumed");
         if(jdbc.queryForObject("SELECT COUNT(*) FROM app.study_session WHERE owner_id=? AND status='RUNNING'",Integer.class,owner)>0)
             throw conflict("Another study session is already running");
         Timestamp now=Timestamp.from(Instant.now());
-        jdbc.update("UPDATE app.study_session SET status='RUNNING',paused_at=NULL WHERE owner_id=? AND id=?",owner,id);
+        jdbc.update("UPDATE app.study_session SET status='RUNNING',paused_at=NULL,last_heartbeat_at=? WHERE owner_id=? AND id=?",now,owner,id);
         jdbc.update("INSERT INTO app.study_session_segment(id,owner_id,session_id,started_at) VALUES(?,?,?,?)",UUID.randomUUID(),owner,id,now);
         return getSession(owner,id);
     }
@@ -107,9 +111,10 @@ public class StudyActivityService {
     }
     @Transactional(readOnly=true)
     public Session getSession(UUID owner,UUID id){
+        recoverStaleSessions(owner);
         return jdbc.query("""
             SELECT s.id,s.activity_id,s.status,s.started_at,s.paused_at,s.ended_at,
-              COALESCE((SELECT SUM(EXTRACT(EPOCH FROM (COALESCE(g.ended_at,now())-g.started_at))::bigint)
+              COALESCE((SELECT SUM(EXTRACT(EPOCH FROM (COALESCE(g.ended_at,s.last_heartbeat_at,g.started_at)-g.started_at))::bigint)
                 FROM app.study_session_segment g WHERE g.owner_id=s.owner_id AND g.session_id=s.id),0) active_seconds
             FROM app.study_session s WHERE s.owner_id=? AND s.id=?
             """,rs->{if(!rs.next())throw notFound("Session not found");return new Session(rs.getObject(1,UUID.class),
@@ -118,6 +123,7 @@ public class StudyActivityService {
     }
     @Transactional(readOnly=true)
     public Session getCurrentSession(UUID owner,UUID activityId){
+        recoverStaleSessions(owner);
         get(owner,activityId);
         UUID sessionId=jdbc.query("""
             SELECT id FROM app.study_session
@@ -126,6 +132,32 @@ public class StudyActivityService {
             """,rs->rs.next()?rs.getObject(1,UUID.class):null,owner,activityId);
         return sessionId==null?null:getSession(owner,sessionId);
     }
+    @Transactional
+    public Session heartbeat(UUID owner,UUID id){
+        recoverStaleSessions(owner);
+        Session session=getSession(owner,id);
+        if(!session.status().equals("RUNNING"))throw conflict("Only running sessions accept heartbeats");
+        Timestamp now=Timestamp.from(Instant.now());
+        jdbc.update("UPDATE app.study_session SET last_heartbeat_at=? WHERE owner_id=? AND id=? AND status='RUNNING'",now,owner,id);
+        return getSession(owner,id);
+    }
+
+    private void recoverStaleSessions(UUID owner){
+        jdbc.update("""
+            UPDATE app.study_session
+            SET status='PAUSED', paused_at=last_heartbeat_at
+            WHERE owner_id=? AND status='RUNNING'
+              AND last_heartbeat_at < now() - (? * interval '1 second')
+            """,owner,HEARTBEAT_TIMEOUT_SECONDS);
+        jdbc.update("""
+            UPDATE app.study_session_segment g
+            SET ended_at=s.last_heartbeat_at
+            FROM app.study_session s
+            WHERE s.owner_id=? AND s.status='PAUSED'
+              AND g.owner_id=s.owner_id AND g.session_id=s.id AND g.ended_at IS NULL
+            """,owner);
+    }
+
     private Activity mapActivity(ResultSet r)throws SQLException{return new Activity(r.getObject("id",UUID.class),r.getObject("plan_id",UUID.class),
         r.getObject("plan_item_id",UUID.class),r.getObject("goal_id",UUID.class),r.getObject("contest_id",UUID.class),
         r.getObject("content_id",UUID.class),r.getObject("review_id",UUID.class),r.getString("title"),r.getString("activity_kind"),r.getDate("planned_date").toLocalDate(),
