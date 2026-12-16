@@ -54,7 +54,7 @@ public class StudyActivityService {
               AND (CAST(? AS VARCHAR) IS NULL OR a.status=CAST(? AS VARCHAR)) ORDER BY a.planned_date,a.created_at
             """,(rs,n)->mapActivity(rs),owner,planId,planId,status,status);
     }
-    @Transactional(readOnly=true)
+    @Transactional
     public Activity get(UUID owner,UUID id){
         return list(owner,null,null).stream().filter(a->a.id().equals(id)).findFirst().orElseThrow(()->notFound("Activity not found"));
     }
