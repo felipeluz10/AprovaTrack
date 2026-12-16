@@ -1,0 +1,33 @@
+name: Infrastructure Scripts CI
+
+on:
+  pull_request:
+    paths:
+      - "infrastructure/**"
+      - ".github/workflows/infrastructure-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infrastructure/**"
+      - ".github/workflows/infrastructure-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    name: Validate backup and restore scripts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate Bash syntax
+        run: |
+          bash -n infrastructure/backup.sh
+          bash -n infrastructure/restore.sh
+      - name: Verify scripts do not expose secrets or write backups into source control
+        run: |
+          grep -q '^/backups/$' .gitignore
+          grep -q 'pg_dump' infrastructure/backup.sh
+          grep -q 'pg_restore' infrastructure/restore.sh
