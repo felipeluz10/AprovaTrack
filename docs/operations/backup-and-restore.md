@@ -12,7 +12,7 @@ Na raiz do repositório:
 
     cp .env.example .env
     docker compose -f infrastructure/compose.yaml up -d postgres
-    ./infrastructure/backup.sh
+    bash infrastructure/backup.sh
 
 O script cria backups/aprovatrack-<UTC timestamp>.dump, valida com pg_restore --list, gera checksum SHA-256, restringe permissões, mantém 14 dias por padrão e registra execução em backups/backup.log.
 
@@ -22,7 +22,7 @@ Ajustes: BACKUP_DIR, BACKUP_LOG, RETENTION_DAYS, COMPOSE_FILE e ENV_FILE. O dire
 
 Configure o cron do usuário que pode executar Docker:
 
-    15 2 * * * cd /caminho/absoluto/AprovaTrack && ./infrastructure/backup.sh
+    15 2 * * * cd /caminho/absoluto/AprovaTrack && bash infrastructure/backup.sh
 
 O log fica em backups/backup.log. Monitore a última linha de sucesso e alertas de falha do cron/host. Cron depende de o host estar ligado; em produção, prefira agendador monitorado e armazenamento remoto protegido.
 
@@ -31,7 +31,7 @@ O log fica em backups/backup.log. Monitore a última linha de sucesso e alertas 
 A restauração substitui objetos existentes no banco e é destrutiva. Faça primeiro um backup do estado atual e pare a aplicação para impedir gravações concorrentes.
 
     ./infrastructure/backup.sh
-    ./infrastructure/restore.sh backups/aprovatrack-AAAAMMDDTHHMMSSZ.dump
+    bash infrastructure/restore.sh backups/aprovatrack-AAAAMMDDTHHMMSSZ.dump
 
 O script verifica checksum quando disponível, valida o formato e exige digitação explícita de RESTAURAR-aprovatrack (ou o nome definido em POSTGRES_DB). Depois, reinicie a aplicação e valide login, biblioteca, concursos e planejamento.
 
