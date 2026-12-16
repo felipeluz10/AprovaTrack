@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { api } from '../api/http'
+import { useRoute } from 'vue-router'
 
 type MaterialType = 'BOOK'|'CHAPTER'|'HANDOUT'|'VIDEO'|'COURSE'|'ARTICLE'|'DOCUMENTATION'|'EXTERNAL_LINK'
 interface Material { id:string; title:string; type:MaterialType; authorOrganization:string|null; description:string|null; externalUrl:string|null; editionVersion:string|null; languageCode:string|null; notes:string|null }
@@ -11,7 +12,7 @@ interface Progress { status:'NOT_STARTED'|'IN_PROGRESS'|'COMPLETED'; progressPer
 interface ReadingPosition { id:string|null; materialId:string; contentId:string|null; pageNumber:number|null; locator:string|null; progressPercent:number; updatedAt:string|null }
 interface ReadingSession { id:string; materialId:string; contentId:string|null; status:'RUNNING'|'PAUSED'|'COMPLETED'; startedAt:string; pausedAt:string|null; endedAt:string|null; activeSeconds:number }
 interface Annotation { id:string; materialId:string; contentId:string|null; pageNumber:number|null; locator:string|null; body:string; createdAt:string; updatedAt:string }
-const auth=useAuthStore()
+const auth=useAuthStore(), route=useRoute()
 const materials=ref<Material[]>([]), contents=ref<Content[]>([]), depths=ref<Depth[]>([])
 const query=ref(''), typeFilter=ref(''), selected=ref<Material|null>(null)
 const loading=ref(true), busy=ref(false), error=ref(''), notice=ref('')
@@ -42,6 +43,8 @@ async function load(){
   const [m,c]=await Promise.all([api<Material[]>('/api/library/materials?'+params),api<Content[]>('/api/library/contents?page=0&size=100')])
   materials.value=m;contents.value=c
   if(selected.value&&!m.some(x=>x.id===selected.value?.id))selected.value=null
+  const requestedMaterial=String(route.query.materialId??'')
+  if(requestedMaterial){const match=m.find(x=>x.id===requestedMaterial);if(match){selectedContentId.value=String(route.query.contentId??'');await selectMaterial(match)}}
  }catch(e){error.value=e instanceof Error?e.message:'Não foi possível carregar os materiais.'}
  finally{loading.value=false}
 }
