@@ -34,6 +34,7 @@ const weekStart = ref(iso(monday))
 const plans = ref<Plan[]>([])
 const loading = ref(true)
 const busy = ref(false)
+const busyItem = ref<string | null>(null)
 const error = ref('')
 const notice = ref('')
 const activities = ref<Activity[]>([])
@@ -66,6 +67,38 @@ async function generate() {
     await load(); notice.value = 'Nova proposta criada. Revise os blocos antes de aprová-la.'
   } catch (e) { error.value = e instanceof Error ? e.message : 'Falha ao gerar o plano.' }
   finally { busy.value = false }
+}
+async function saveItem(item: PlanItem) {
+  if (!currentPlan.value || busyItem.value) return
+  if (!item.plannedDate || item.plannedDate < currentPlan.value.weekStart || item.plannedDate > currentPlan.value.weekEnd) {
+    error.value = 'A data do bloco deve estar dentro da semana do planejamento.'
+    return
+  }
+  if (!Number.isInteger(item.plannedMinutes) || item.plannedMinutes < 25 || item.plannedMinutes > 90) {
+    error.value = 'A duração deve ser um número inteiro entre 25 e 90 minutos.'
+    return
+  }
+  busyItem.value = item.id; error.value = ''; notice.value = ''
+  try {
+    await api<Plan>(`/api/study-plans/${currentPlan.value.id}/items/${item.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ plannedDate: item.plannedDate, plannedMinutes: item.plannedMinutes }),
+    })
+    await load(); notice.value = 'Bloco atualizado. A capacidade diária e semanal foi revalidada.'
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : 'Falha ao atualizar o bloco.'
+    await load()
+  } finally { busyItem.value = null }
+}
+async function removeItem(item: PlanItem) {
+  if (!currentPlan.value || busyItem.value) return
+  if (!window.confirm('Remover este bloco da proposta?')) return
+  busyItem.value = item.id; error.value = ''; notice.value = ''
+  try {
+    await api<void>(`/api/study-plans/${currentPlan.value.id}/items/${item.id}`, { method: 'DELETE' })
+    await load(); notice.value = 'Bloco removido da proposta.'
+  } catch (e) { error.value = e instanceof Error ? e.message : 'Falha ao remover o bloco.' }
+  finally { busyItem.value = null }
 }
 async function approve() {
   if (!currentPlan.value) return
@@ -114,13 +147,22 @@ onMounted(load)
           <span class="status-pill" :class="currentPlan.status.toLowerCase()">{{ currentPlan.status === 'DRAFT' ? 'Rascunho' : currentPlan.status === 'APPROVED' ? 'Aprovado' : 'Substituído' }}</span>
         </section>
         <div class="plan-actions">
-          <button v-if="currentPlan.status === 'DRAFT'" class="primary-button compact" :disabled="busy || !currentPlan.items.length" @click="approve">Aprovar plano</button>
+          <button v-if="currentPlan.status === 'DRAFT'" class="primary-button compact" :disabled="busy || !currentPlan.items.length || !!busyItem" @click="approve">Aprovar plano</button>
           <button v-if="currentPlan.status === 'APPROVED'" class="secondary-button" :disabled="busy" @click="createActivities">Criar atividades</button>
         </div>
         <section v-if="currentPlan.items.length" class="plan-list">
           <article v-for="item in currentPlan.items" :key="item.id" class="plan-item">
             <div class="plan-item-date">{{ dayLabel(item.plannedDate) }}</div>
-            <div class="plan-item-main"><div class="plan-item-title">{{ itemTitle(item) }} <span v-if="item.reviewId" class="review-tag">Revisão</span></div><p>{{ kindLabel(item.activityKind) }}<span v-if="item.contestName"> · {{ item.contestName }}</span></p><small>{{ item.rationale }}</small></div>
+            <div class="plan-item-main">
+              <div class="plan-item-title">{{ itemTitle(item) }} <span v-if="item.reviewId" class="review-tag">Revisão</span></div>
+              <p>{{ kindLabel(item.activityKind) }}<span v-if="item.contestName"> · {{ item.contestName }}</span></p><small>{{ item.rationale }}</small>
+              <div v-if="currentPlan.status === 'DRAFT'" class="item-editor">
+                <label>Data <input v-model="item.plannedDate" type="date" :min="currentPlan.weekStart" :max="currentPlan.weekEnd" :disabled="!!busyItem"></label>
+                <label>Duração (min) <input v-model.number="item.plannedMinutes" type="number" min="25" max="90" step="5" :disabled="!!busyItem"></label>
+                <button class="secondary-button" :disabled="!!busyItem" @click="saveItem(item)">{{ busyItem === item.id ? 'Salvando…' : 'Salvar bloco' }}</button>
+                <button class="text-button danger-button" :disabled="!!busyItem" @click="removeItem(item)">Remover</button>
+              </div>
+            </div>
             <strong class="duration">{{ item.plannedMinutes }} min</strong>
           </article>
         </section>
