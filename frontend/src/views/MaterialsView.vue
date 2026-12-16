@@ -111,9 +111,9 @@ async function deleteAnnotation(note:Annotation){
  finally{readingBusy.value=false}
 }
 async function selectMaterial(m:Material){
- selected.value=m;error.value=''
+ selected.value=m;error.value='';readingSession.value=null;readingHistory.value=[];annotations.value=[];resetAnnotation()
  try{
-  progress.value=await api<Progress>('/api/library/materials/'+m.id+'/progress')
+  progress.value=await api<Progress>('/api/library/materials/'+m.id+'/progress');await loadReading()
  }catch(e){error.value=e instanceof Error?e.message:'Não foi possível carregar os detalhes.'}
 }
 async function loadDepths(){depths.value=selectedContentId.value?await api<Depth[]>('/api/library/contents/'+selectedContentId.value+'/depths'):[];selectedDepthId.value=''}
@@ -144,6 +144,7 @@ async function archiveMaterial(m:Material){
  catch(e){error.value=e instanceof Error?e.message:'Não foi possível arquivar o material.'}finally{busy.value=false}
 }
 onMounted(load)
+onUnmounted(()=>{if(ticker!==undefined)window.clearInterval(ticker)})
 </script>
 
 <template>
@@ -170,6 +171,17 @@ onMounted(load)
 <h3>Progresso geral</h3><div class="material-progress-form"><label>Status<select v-model="progress.status" @change="normalizeProgress"><option value="NOT_STARTED">Não iniciado</option><option value="IN_PROGRESS">Em andamento</option><option value="COMPLETED">Concluído</option></select></label><label>Progresso (%)<input v-model.number="progress.progressPercent" type="number" min="0" max="100"></label><button class="secondary-button" :disabled="busy" @click="updateProgress">Salvar progresso</button></div>
 <h3>Associar a conteúdo</h3><div class="association-form"><select v-model="selectedContentId" @change="loadDepths"><option value="">Selecione um conteúdo</option><option v-for="c in contents" :key="c.id" :value="c.id">{{c.name}}</option></select><select v-model="role"><option value="MAIN">Principal</option><option value="COMPLEMENTARY">Complementar</option></select><input v-model="recommendationNote" placeholder="Orientação de estudo (opcional)"><button class="secondary-button" :disabled="busy||!selectedContentId" @click="associateContent">Associar conteúdo</button></div>
 <div v-if="depths.length" class="association-form"><select v-model="selectedDepthId"><option value="">Profundidade (opcional)</option><option v-for="d in depths" :key="d.id" :value="d.id">{{d.sequenceOrder}} · {{d.name}}</option></select><button class="secondary-button" :disabled="busy||!selectedDepthId" @click="associateDepth">Recomendar nesta profundidade</button></div>
+<h3>Acompanhamento de leitura</h3>
+<div class='reading-session-panel'><div class='reading-timer'><strong>{{durationLabel(elapsedReadingSeconds)}}</strong><small>tempo ativo nesta sessão</small></div><div class='activity-actions'>
+<button v-if="!readingSession||readingSession.status==='COMPLETED'" class='primary-button compact' :disabled='readingBusy' @click="readingAction('start')">Iniciar leitura</button>
+<button v-if="readingSession?.status==='RUNNING'" class='secondary-button' :disabled='readingBusy' @click="readingAction('pause')">Pausar</button>
+<button v-if="readingSession?.status==='PAUSED'" class='primary-button compact' :disabled='readingBusy' @click="readingAction('resume')">Retomar</button>
+<button v-if="readingSession&&readingSession.status!=='COMPLETED'" class='secondary-button' :disabled='readingBusy' @click="readingAction('finish')">Finalizar</button></div><p class='muted'>O tempo é contabilizado pelo servidor; pausas não entram no total.</p></div>
+<div class='reading-position-form'><label>Página<input v-model.number='readingPosition.pageNumber' type='number' min='1' placeholder='Página atual'></label><label>Progresso (%)<input v-model.number='readingPosition.progressPercent' type='number' min='0' max='100'></label><label>Localizador<input v-model='readingPosition.locator' maxlength='1000' placeholder='Capítulo, seção ou posição'></label><button class='secondary-button' :disabled='readingBusy' @click='saveReadingPosition'>Salvar posição</button></div>
+<p v-if='readingPosition.updatedAt' class='muted'>Última posição salva em {{new Date(readingPosition.updatedAt).toLocaleString('pt-BR')}}</p>
+<h3>Anotações</h3><form class='reading-annotation-form' @submit.prevent='saveAnnotation'><label>Página<input v-model.number='annotationPage' type='number' min='1' placeholder='Página (opcional)'></label><label>Localizador<input v-model='annotationLocator' maxlength='1000' placeholder='Seção ou referência'></label><label>Anotação<textarea v-model='annotationBody' rows='3' maxlength='10000' placeholder='Registre uma ideia, dúvida ou resumo...' required></textarea></label><div class='modal-actions'><button v-if='editingAnnotationId' type='button' class='secondary-button' @click='resetAnnotation'>Cancelar edição</button><button class='primary-button compact' :disabled='readingBusy||!annotationBody.trim()'>{{editingAnnotationId?'Atualizar anotação':'Adicionar anotação'}}</button></div></form>
+<div v-for='note in annotations' :key='note.id' class='reading-note'><div><strong>{{note.pageNumber?'Página '+note.pageNumber:'Anotação geral'}}</strong><small v-if='note.locator'> · {{note.locator}}</small></div><p>{{note.body}}</p><div class='button-row'><button class='text-button' @click='editAnnotation(note)'>Editar</button><button class='text-button danger-text' @click='deleteAnnotation(note)'>Arquivar</button></div></div><p v-if='!annotations.length' class='muted'>Nenhuma anotação registrada para este contexto.</p>
+<h3>Histórico de sessões</h3><div v-for='session in readingHistory' :key='session.id' class='progress-row'><span>{{new Date(session.startedAt).toLocaleString("pt-BR")}} · {{session.status==='COMPLETED'?'Concluída':session.status==='PAUSED'?'Pausada':'Em andamento'}}</span><strong>{{durationLabel(session.activeSeconds)}}</strong></div><p v-if='!readingHistory.length' class='muted'>As sessões realizadas aparecerão aqui.</p>
 <div class="button-row material-footer"><button class="secondary-button danger-outline" :disabled="busy" @click="archiveMaterial(selected)">Arquivar material</button></div>
 </template>
 <div v-else class="empty-state"><h3>Selecione um material</h3><p>Os detalhes, progresso e associações serão exibidos aqui.</p></div>
