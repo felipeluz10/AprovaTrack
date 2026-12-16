@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { api, invalidateCsrf } from '../api/http'
+import { api, ApiError, invalidateCsrf } from '../api/http'
 
 export interface User {
   id: string
@@ -18,8 +18,9 @@ export const useAuthStore = defineStore('auth', () => {
     loading.value = true
     try {
       user.value = await api<User>('/api/auth/me')
-    } catch {
-      user.value = null
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) user.value = null
+      else throw error
     } finally {
       initialized.value = true
       loading.value = false
@@ -37,6 +38,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function logout() {
     await api<void>('/api/auth/logout', { method: 'POST' })
     user.value = null
+    initialized.value = false
   }
 
   return { user, initialized, loading, restore, login, logout }
