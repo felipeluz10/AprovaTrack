@@ -467,6 +467,8 @@ class AprovaTrackApplicationTests {
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"plannedDate":"2026-12-14","plannedMinutes":25}
                         """)).andExpect(status().isConflict());
+        mvc.perform(delete("/api/study-plans/"+firstPlanId+"/items/"+firstItemId).with(csrf()).session(session))
+                .andExpect(status().isConflict());
 
         MvcResult activitiesResult=mvc.perform(post("/api/study-plans/"+firstPlanId+"/activities").with(csrf()).session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2)).andReturn();
@@ -611,6 +613,15 @@ class AprovaTrackApplicationTests {
                         {"weekStart":"2026-12-14"}
                         """)).andExpect(status().isCreated()).andReturn();
         assertThat(fifthPlanResult.getResponse().getContentAsString()).doesNotContain(secondReviewId);
+        String fifthPlanJson = fifthPlanResult.getResponse().getContentAsString();
+        String fifthPlanId = fifthPlanJson.substring(fifthPlanJson.indexOf("\"id\":\"") + 6,
+                fifthPlanJson.indexOf("\"", fifthPlanJson.indexOf("\"id\":\"") + 6));
+        String fifthItemId = fifthPlanJson.substring(fifthPlanJson.indexOf("\"id\":\"", fifthPlanJson.indexOf("\"items\"")) + 6,
+                fifthPlanJson.indexOf("\"", fifthPlanJson.indexOf("\"id\":\"", fifthPlanJson.indexOf("\"items\"")) + 6));
+        mvc.perform(delete("/api/study-plans/"+fifthPlanId+"/items/"+fifthItemId).with(csrf()).session(session))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/study-plans/"+fifthPlanId).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1));
 
 
         mvc.perform(put("/api/study-goals/"+studyGoalId).with(csrf()).session(session)
