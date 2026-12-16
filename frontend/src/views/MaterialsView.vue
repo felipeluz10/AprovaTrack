@@ -69,8 +69,14 @@ async function associateDepth(){
  busy.value=true;try{await api('/api/library/depths/'+selectedDepthId.value+'/materials/'+selected.value.id,{method:'PUT',body:JSON.stringify({role:role.value,recommendationNote:recommendationNote.value||null})});await selectMaterial(selected.value);notice.value='Material recomendado para a profundidade.'}
  catch(e){error.value=e instanceof Error?e.message:'Não foi possível associar à profundidade.'}finally{busy.value=false}
 }
+function normalizeProgress(){
+ if(progress.value.status==='NOT_STARTED')progress.value.progressPercent=0
+ else if(progress.value.status==='COMPLETED')progress.value.progressPercent=100
+ else if(progress.value.progressPercent<1||progress.value.progressPercent>99)progress.value.progressPercent=1
+}
 async function updateProgress(){
  if(!selected.value)return
+ normalizeProgress()
  busy.value=true;try{progress.value=await api<Progress>('/api/library/materials/'+selected.value.id+'/progress',{method:'PUT',body:JSON.stringify(progress.value)});notice.value='Progresso atualizado.'}
  catch(e){error.value=e instanceof Error?e.message:'Não foi possível atualizar o progresso.'}finally{busy.value=false}
 }
@@ -103,7 +109,7 @@ onMounted(load)
 <p class="muted">{{typeName(selected.type)}} · {{selected.authorOrganization||'Autoria não informada'}} <span v-if="selected.editionVersion">· {{selected.editionVersion}}</span></p>
 <p>{{selected.description||'Sem descrição.'}}</p><p v-if="selected.externalUrl"><a :href="selected.externalUrl" target="_blank" rel="noopener noreferrer">Abrir material em nova aba ↗</a></p>
 <div v-if="selected.notes" class="material-notes"><strong>Notas</strong><p>{{selected.notes}}</p></div>
-<h3>Progresso geral</h3><div class="material-progress-form"><label>Status<select v-model="progress.status"><option value="NOT_STARTED">Não iniciado</option><option value="IN_PROGRESS">Em andamento</option><option value="COMPLETED">Concluído</option></select></label><label>Progresso (%)<input v-model.number="progress.progressPercent" type="number" min="0" max="100"></label><button class="secondary-button" :disabled="busy" @click="updateProgress">Salvar progresso</button></div>
+<h3>Progresso geral</h3><div class="material-progress-form"><label>Status<select v-model="progress.status" @change="normalizeProgress"><option value="NOT_STARTED">Não iniciado</option><option value="IN_PROGRESS">Em andamento</option><option value="COMPLETED">Concluído</option></select></label><label>Progresso (%)<input v-model.number="progress.progressPercent" type="number" min="0" max="100"></label><button class="secondary-button" :disabled="busy" @click="updateProgress">Salvar progresso</button></div>
 <h3>Associar a conteúdo</h3><div class="association-form"><select v-model="selectedContentId" @change="loadDepths"><option value="">Selecione um conteúdo</option><option v-for="c in contents" :key="c.id" :value="c.id">{{c.name}}</option></select><select v-model="role"><option value="MAIN">Principal</option><option value="COMPLEMENTARY">Complementar</option></select><input v-model="recommendationNote" placeholder="Orientação de estudo (opcional)"><button class="secondary-button" :disabled="busy||!selectedContentId" @click="associateContent">Associar conteúdo</button></div>
 <div v-if="depths.length" class="association-form"><select v-model="selectedDepthId"><option value="">Profundidade (opcional)</option><option v-for="d in depths" :key="d.id" :value="d.id">{{d.sequenceOrder}} · {{d.name}}</option></select><button class="secondary-button" :disabled="busy||!selectedDepthId" @click="associateDepth">Recomendar nesta profundidade</button></div>
 <div class="button-row material-footer"><button class="secondary-button danger-outline" :disabled="busy" @click="archiveMaterial(selected)">Arquivar material</button></div>
