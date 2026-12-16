@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { api } from '../api/http'
 
@@ -8,6 +8,9 @@ interface Material { id:string; title:string; type:MaterialType; authorOrganizat
 interface Content { id:string; name:string; description:string|null }
 interface Depth { id:string; contentId:string; code:string; name:string; sequenceOrder:number }
 interface Progress { status:'NOT_STARTED'|'IN_PROGRESS'|'COMPLETED'; progressPercent:number }
+interface ReadingPosition { id:string|null; materialId:string; contentId:string|null; pageNumber:number|null; locator:string|null; progressPercent:number; updatedAt:string|null }
+interface ReadingSession { id:string; materialId:string; contentId:string|null; status:'RUNNING'|'PAUSED'|'COMPLETED'; startedAt:string; pausedAt:string|null; endedAt:string|null; activeSeconds:number }
+interface Annotation { id:string; materialId:string; contentId:string|null; pageNumber:number|null; locator:string|null; body:string; createdAt:string; updatedAt:string }
 const auth=useAuthStore()
 const materials=ref<Material[]>([]), contents=ref<Content[]>([]), depths=ref<Depth[]>([])
 const query=ref(''), typeFilter=ref(''), selected=ref<Material|null>(null)
@@ -16,6 +19,14 @@ const showForm=ref(false), editingId=ref<string|null>(null)
 const title=ref(''), type=ref<MaterialType>('BOOK'), authorOrganization=ref(''), description=ref(''), externalUrl=ref(''), editionVersion=ref(''), languageCode=ref('pt-BR'), notes=ref('')
 const selectedContentId=ref(''), selectedDepthId=ref(''), role=ref('COMPLEMENTARY'), recommendationNote=ref('')
 const progress=ref<Progress>({status:'NOT_STARTED',progressPercent:0})
+const readingPosition=ref<ReadingPosition>({id:null,materialId:'',contentId:null,pageNumber:null,locator:null,progressPercent:0,updatedAt:null})
+const readingSession=ref<ReadingSession|null>(null), readingHistory=ref<ReadingSession[]>([]), annotations=ref<Annotation[]>([])
+const annotationBody=ref(''), annotationPage=ref<number|null>(null), annotationLocator=ref(''), editingAnnotationId=ref<string|null>(null)
+const readingBusy=ref(false), tick=ref(0)
+let ticker:number|undefined
+const elapsedReadingSeconds=computed(()=> (readingSession.value?.activeSeconds??0)+(readingSession.value?.status==='RUNNING'?tick.value:0))
+function durationLabel(seconds:number){const h=Math.floor(seconds/3600),m=Math.floor((seconds%3600)/60),s=seconds%60;return [h,m,s].map(v=>String(v).padStart(2,'0')).join(':')}
+function readingUrl(suffix:string){const params=new URLSearchParams();if(selectedContentId.value)params.set('contentId',selectedContentId.value);return '/api/library/materials/'+selected.value?.id+suffix+(params.size?'?'+params.toString():'')}
 const types: {value:MaterialType;label:string}[]=[
  {value:'BOOK',label:'Livro'},{value:'CHAPTER',label:'Capítulo'},{value:'HANDOUT',label:'Apostila'},{value:'VIDEO',label:'Vídeo'},
  {value:'COURSE',label:'Curso'},{value:'ARTICLE',label:'Artigo'},{value:'DOCUMENTATION',label:'Documentação'},{value:'EXTERNAL_LINK',label:'Link externo'}
@@ -52,13 +63,60 @@ async function saveMaterial(){
  }catch(e){error.value=e instanceof Error?e.message:'Não foi possível salvar o material.'}
  finally{busy.value=false}
 }
-async function selectMaterial(m:Material){
- selected.value=m;error.value=''
+async function loadReading(){
+ if(!selected.value)return
+ readingBusy.value=true
  try{
-  progress.value=await api<Progress>('/api/library/materials/'+m.id+'/progress')
+  const base='/api/library/materials/'+selected.value.id
+  const [position,session,history,notes]=await Promise.all([api<ReadingPosition>(readingUrl('/reading-position')),api<ReadingSession|null>(base+'/reading-sessions/current'),api<ReadingSession[]>(base+'/reading-sessions'),api<Annotation[]>(readingUrl('/annotations'))])
+  readingPosition.value=position;readingSession.value=session??null;readingHistory.value=history;annotations.value=notes;tick.value=0
+  if(ticker!==undefined)window.clearInterval(ticker)
+  ticker=window.setInterval(()=>{if(readingSession.value?.status==='RUNNING')tick.value++},1000)
+ }catch(e){error.value=e instanceof Error?e.message:'Não foi possível carregar o acompanhamento de leitura.'}
+ finally{readingBusy.value=false}
+}
+async function readingAction(action:'start'|'pause'|'resume'|'finish'){
+ if(!selected.value)return
+ readingBusy.value=true;error.value=''
+ try{
+  const base='/api/library/materials/'+selected.value.id
+  const url=action==='start'?readingUrl('/reading-sessions'):base+'/reading-sessions/'+readingSession.value?.id+'/'+action
+  readingSession.value=await api<ReadingSession>(url,{method:'POST'})
+  await loadReading()
+  notice.value='Sessão de leitura atualizada.'
+ }catch(e){error.value=e instanceof Error?e.message:'Não foi possível atualizar a sessão.'}
+ finally{readingBusy.value=false}
+}
+async function saveReadingPosition(){
+ if(!selected.value)return
+ readingBusy.value=true
+ try{readingPosition.value=await api<ReadingPosition>(readingUrl('/reading-position'),{method:'PUT',body:JSON.stringify({pageNumber:readingPosition.value.pageNumber,locator:readingPosition.value.locator,progressPercent:readingPosition.value.progressPercent})});notice.value='Posição de leitura salva.'}
+ catch(e){error.value=e instanceof Error?e.message:'Não foi possível salvar a posição.'}
+ finally{readingBusy.value=false}
+}
+function resetAnnotation(){editingAnnotationId.value=null;annotationBody.value='';annotationPage.value=readingPosition.value.pageNumber;annotationLocator.value=''}
+function editAnnotation(note:Annotation){editingAnnotationId.value=note.id;annotationBody.value=note.body;annotationPage.value=note.pageNumber;annotationLocator.value=note.locator??''}
+async function saveAnnotation(){
+ if(!selected.value||!annotationBody.value.trim())return
+ readingBusy.value=true
+ try{const base='/api/library/materials/'+selected.value.id;const url=editingAnnotationId.value?base+'/annotations/'+editingAnnotationId.value:readingUrl('/annotations');await api<Annotation>(url,{method:editingAnnotationId.value?'PUT':'POST',body:JSON.stringify({pageNumber:annotationPage.value,locator:annotationLocator.value||null,body:annotationBody.value.trim()})});resetAnnotation();await loadReading();notice.value='Anotação salva.'}
+ catch(e){error.value=e instanceof Error?e.message:'Não foi possível salvar a anotação.'}
+ finally{readingBusy.value=false}
+}
+async function deleteAnnotation(note:Annotation){
+ if(!selected.value||!window.confirm('Arquivar esta anotação?'))return
+ readingBusy.value=true
+ try{await api('/api/library/materials/'+selected.value.id+'/annotations/'+note.id,{method:'DELETE'});await loadReading();notice.value='Anotação arquivada.'}
+ catch(e){error.value=e instanceof Error?e.message:'Não foi possível arquivar a anotação.'}
+ finally{readingBusy.value=false}
+}
+async function selectMaterial(m:Material){
+ selected.value=m;error.value='';readingSession.value=null;readingHistory.value=[];annotations.value=[];resetAnnotation()
+ try{
+  progress.value=await api<Progress>('/api/library/materials/'+m.id+'/progress');await loadReading()
  }catch(e){error.value=e instanceof Error?e.message:'Não foi possível carregar os detalhes.'}
 }
-async function loadDepths(){depths.value=selectedContentId.value?await api<Depth[]>('/api/library/contents/'+selectedContentId.value+'/depths'):[];selectedDepthId.value=''}
+async function loadDepths(){depths.value=selectedContentId.value?await api<Depth[]>('/api/library/contents/'+selectedContentId.value+'/depths'):[];selectedDepthId.value='';if(selected.value)await loadReading()}
 async function associateContent(){
  if(!selected.value||!selectedContentId.value)return
  busy.value=true;try{await api('/api/library/contents/'+selectedContentId.value+'/materials/'+selected.value.id,{method:'PUT',body:JSON.stringify({role:role.value,recommendationNote:recommendationNote.value||null})});await selectMaterial(selected.value);notice.value='Material associado ao conteúdo.'}
@@ -86,6 +144,7 @@ async function archiveMaterial(m:Material){
  catch(e){error.value=e instanceof Error?e.message:'Não foi possível arquivar o material.'}finally{busy.value=false}
 }
 onMounted(load)
+onUnmounted(()=>{if(ticker!==undefined)window.clearInterval(ticker)})
 </script>
 
 <template>
@@ -112,6 +171,17 @@ onMounted(load)
 <h3>Progresso geral</h3><div class="material-progress-form"><label>Status<select v-model="progress.status" @change="normalizeProgress"><option value="NOT_STARTED">Não iniciado</option><option value="IN_PROGRESS">Em andamento</option><option value="COMPLETED">Concluído</option></select></label><label>Progresso (%)<input v-model.number="progress.progressPercent" type="number" min="0" max="100"></label><button class="secondary-button" :disabled="busy" @click="updateProgress">Salvar progresso</button></div>
 <h3>Associar a conteúdo</h3><div class="association-form"><select v-model="selectedContentId" @change="loadDepths"><option value="">Selecione um conteúdo</option><option v-for="c in contents" :key="c.id" :value="c.id">{{c.name}}</option></select><select v-model="role"><option value="MAIN">Principal</option><option value="COMPLEMENTARY">Complementar</option></select><input v-model="recommendationNote" placeholder="Orientação de estudo (opcional)"><button class="secondary-button" :disabled="busy||!selectedContentId" @click="associateContent">Associar conteúdo</button></div>
 <div v-if="depths.length" class="association-form"><select v-model="selectedDepthId"><option value="">Profundidade (opcional)</option><option v-for="d in depths" :key="d.id" :value="d.id">{{d.sequenceOrder}} · {{d.name}}</option></select><button class="secondary-button" :disabled="busy||!selectedDepthId" @click="associateDepth">Recomendar nesta profundidade</button></div>
+<h3>Acompanhamento de leitura</h3>
+<div class='reading-session-panel'><div class='reading-timer'><strong>{{durationLabel(elapsedReadingSeconds)}}</strong><small>tempo ativo nesta sessão</small></div><div class='activity-actions'>
+<button v-if="!readingSession||readingSession.status==='COMPLETED'" class='primary-button compact' :disabled='readingBusy' @click="readingAction('start')">Iniciar leitura</button>
+<button v-if="readingSession?.status==='RUNNING'" class='secondary-button' :disabled='readingBusy' @click="readingAction('pause')">Pausar</button>
+<button v-if="readingSession?.status==='PAUSED'" class='primary-button compact' :disabled='readingBusy' @click="readingAction('resume')">Retomar</button>
+<button v-if="readingSession&&readingSession.status!=='COMPLETED'" class='secondary-button' :disabled='readingBusy' @click="readingAction('finish')">Finalizar</button></div><p class='muted'>O tempo é contabilizado pelo servidor; pausas não entram no total.</p></div>
+<div class='reading-position-form'><label>Página<input v-model.number='readingPosition.pageNumber' type='number' min='1' placeholder='Página atual'></label><label>Progresso (%)<input v-model.number='readingPosition.progressPercent' type='number' min='0' max='100'></label><label>Localizador<input v-model='readingPosition.locator' maxlength='1000' placeholder='Capítulo, seção ou posição'></label><button class='secondary-button' :disabled='readingBusy' @click='saveReadingPosition'>Salvar posição</button></div>
+<p v-if='readingPosition.updatedAt' class='muted'>Última posição salva em {{new Date(readingPosition.updatedAt).toLocaleString('pt-BR')}}</p>
+<h3>Anotações</h3><form class='reading-annotation-form' @submit.prevent='saveAnnotation'><label>Página<input v-model.number='annotationPage' type='number' min='1' placeholder='Página (opcional)'></label><label>Localizador<input v-model='annotationLocator' maxlength='1000' placeholder='Seção ou referência'></label><label>Anotação<textarea v-model='annotationBody' rows='3' maxlength='10000' placeholder='Registre uma ideia, dúvida ou resumo...' required></textarea></label><div class='modal-actions'><button v-if='editingAnnotationId' type='button' class='secondary-button' @click='resetAnnotation'>Cancelar edição</button><button class='primary-button compact' :disabled='readingBusy||!annotationBody.trim()'>{{editingAnnotationId?'Atualizar anotação':'Adicionar anotação'}}</button></div></form>
+<div v-for='note in annotations' :key='note.id' class='reading-note'><div><strong>{{note.pageNumber?'Página '+note.pageNumber:'Anotação geral'}}</strong><small v-if='note.locator'> · {{note.locator}}</small></div><p>{{note.body}}</p><div class='button-row'><button class='text-button' @click='editAnnotation(note)'>Editar</button><button class='text-button danger-text' @click='deleteAnnotation(note)'>Arquivar</button></div></div><p v-if='!annotations.length' class='muted'>Nenhuma anotação registrada para este contexto.</p>
+<h3>Histórico de sessões</h3><div v-for='session in readingHistory' :key='session.id' class='progress-row'><span>{{new Date(session.startedAt).toLocaleString("pt-BR")}} · {{session.status==='COMPLETED'?'Concluída':session.status==='PAUSED'?'Pausada':'Em andamento'}}</span><strong>{{durationLabel(session.activeSeconds)}}</strong></div><p v-if='!readingHistory.length' class='muted'>As sessões realizadas aparecerão aqui.</p>
 <div class="button-row material-footer"><button class="secondary-button danger-outline" :disabled="busy" @click="archiveMaterial(selected)">Arquivar material</button></div>
 </template>
 <div v-else class="empty-state"><h3>Selecione um material</h3><p>Os detalhes, progresso e associações serão exibidos aqui.</p></div>
