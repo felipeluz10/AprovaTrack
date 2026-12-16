@@ -32,6 +32,7 @@ pnpm-debug.log*
 secrets/
 
 # Local data and uploads
+/backups/
 data/
 uploads/
 storage/
