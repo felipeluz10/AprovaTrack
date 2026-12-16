@@ -450,6 +450,17 @@ class AprovaTrackApplicationTests {
         String firstPlanId=firstPlanJson.substring(firstPlanJson.indexOf("\"id\":\"")+6,firstPlanJson.indexOf("\"",firstPlanJson.indexOf("\"id\":\"")+6));
         int firstItemStart=firstPlanJson.indexOf("\"items\":[{\"id\":\"")+16;
         String firstItemId=firstPlanJson.substring(firstItemStart,firstPlanJson.indexOf("\"",firstItemStart));
+        mvc.perform(put("/api/study-plans/"+firstPlanId+"/items/"+firstItemId).with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"plannedDate":"2026-12-14","plannedMinutes":45,"sequenceOrder":4}
+                        """)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.plannedMinutes").value(95))
+                .andExpect(jsonPath("$.items.length()").value(2));
+        mvc.perform(put("/api/study-plans/"+firstPlanId+"/items/"+firstItemId).with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"plannedDate":"2026-12-14","plannedMinutes":50,"sequenceOrder":0}
+                        """)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.plannedMinutes").value(100));
         mvc.perform(post("/api/study-plans/"+firstPlanId+"/approve").with(csrf()).session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("APPROVED"));
         mvc.perform(put("/api/study-plans/"+firstPlanId+"/items/"+firstItemId).with(csrf()).session(session)
