@@ -565,9 +565,9 @@ class AprovaTrackApplicationTests {
                 .with(csrf()).session(session)).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("RUNNING")).andReturn();
         String manualPauseJson=manualPauseResult.getResponse().getContentAsString();
-        int manualPauseIdStart=manualPauseJson.indexOf("\\"id\\":\\"")+6;
+        int manualPauseIdStart=manualPauseJson.indexOf("\"id\":\"")+6;
         String manualPauseSessionId=manualPauseJson.substring(manualPauseIdStart,
-                manualPauseJson.indexOf("\\"",manualPauseIdStart));
+                manualPauseJson.indexOf("\"",manualPauseIdStart));
         mvc.perform(post("/api/study-sessions/"+manualPauseSessionId+"/pause").with(csrf()).session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PAUSED"));
         jdbcTemplate.update("""
