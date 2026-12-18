@@ -581,7 +581,7 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("APPROVED"))
                 .andExpect(jsonPath("$.plannedMinutes").value(100))
                 .andExpect(jsonPath("$.items.length()").value(2))
-                .andExpect(jsonPath("$.items[0].contentTitleSnapshot").value("Normalização"));
+                .andExpect(jsonPath("$.items[0].contentTitle").value("Normalização"));
         String secondPlanJson=secondPlanResult.getResponse().getContentAsString();
         assertThat(secondPlanJson).contains("\"generationReason\":\"REPLAN\"");
         assertThat(secondPlanJson).contains("\"previousPlanId\":\""+firstPlanId+"\"");
