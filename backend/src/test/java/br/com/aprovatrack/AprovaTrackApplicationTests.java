@@ -499,7 +499,7 @@ class AprovaTrackApplicationTests {
                 .with(csrf()).session(session)).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("RUNNING")).andReturn();
         String interruptedSessionJson=interruptedSessionResult.getResponse().getContentAsString();
-        int interruptedIdStart=interruptedSessionJson.indexOf("\"id\"")+5;
+        int interruptedIdStart=interruptedSessionJson.indexOf("\"id\":\"")+6;
         String interruptedSessionId=interruptedSessionJson.substring(interruptedIdStart,
                 interruptedSessionJson.indexOf("\"",interruptedIdStart));
         jdbcTemplate.update("""
