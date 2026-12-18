@@ -526,6 +526,40 @@ class AprovaTrackApplicationTests {
         mvc.perform(get("/api/activities/"+activityId).session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("IN_PROGRESS"));
 
+        // Simulate a browser/process interruption: the heartbeat is three minutes old,
+        // while the last active segment contains exactly one minute of study time.
+        MvcResult interruptedSessionResult=mvc.perform(post("/api/activities/"+activityId+"/sessions")
+                .with(csrf()).session(session)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("RUNNING")).andReturn();
+        String interruptedSessionJson=interruptedSessionResult.getResponse().getContentAsString();
+        int interruptedIdStart=interruptedSessionJson.indexOf("\"id\":\"")+6;
+        String interruptedSessionId=interruptedSessionJson.substring(interruptedIdStart,
+                interruptedSessionJson.indexOf("\"",interruptedIdStart));
+        jdbcTemplate.update("""
+                UPDATE app.study_session
+                SET started_at=now() - interval '4 minutes',
+                    last_heartbeat_at=now() - interval '3 minutes'
+                WHERE id=?::uuid
+                """,interruptedSessionId);
+        jdbcTemplate.update("""
+                UPDATE app.study_session_segment
+                SET started_at=now() - interval '4 minutes'
+                WHERE session_id=?::uuid AND ended_at IS NULL
+                """,interruptedSessionId);
+        mvc.perform(get("/api/study-sessions/"+interruptedSessionId).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PAUSED"))
+                .andExpect(jsonPath("$.activeSeconds").value(60));
+        Integer closedSegments=jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM app.study_session_segment
+                WHERE session_id=?::uuid AND ended_at IS NOT NULL
+                  AND ended_at=(SELECT last_heartbeat_at FROM app.study_session WHERE id=?::uuid)
+                """,Integer.class,interruptedSessionId,interruptedSessionId);
+        assertThat(closedSegments).isEqualTo(1);
+        // Recovery is idempotent: a second read must not add elapsed downtime.
+        mvc.perform(get("/api/study-sessions/"+interruptedSessionId).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PAUSED"))
+                .andExpect(jsonPath("$.activeSeconds").value(60));
+
         mvc.perform(post("/api/activities/"+activityId+"/question-results").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"questionCount":10,"correctCount":8,"incorrectCount":2,"source":"Simulado manual"}
