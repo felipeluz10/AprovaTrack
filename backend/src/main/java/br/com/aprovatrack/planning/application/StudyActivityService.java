@@ -143,19 +143,25 @@ public class StudyActivityService {
     }
 
     private void recoverStaleSessions(UUID owner){
+        // Transition stale sessions and close their open segments atomically.
+        // The RETURNING set contains only rows this statement actually recovered,
+        // so a concurrent heartbeat or a manually paused session cannot have its
+        // segment closed by a second, broader PAUSED-session update.
         jdbc.update("""
-            UPDATE app.study_session
-            SET status='PAUSED', paused_at=last_heartbeat_at
-            WHERE owner_id=? AND status='RUNNING'
-              AND last_heartbeat_at < now() - (? * interval '1 second')
-            """,owner,HEARTBEAT_TIMEOUT_SECONDS);
-        jdbc.update("""
+            WITH recovered AS (
+                UPDATE app.study_session
+                SET status='PAUSED', paused_at=last_heartbeat_at
+                WHERE owner_id=? AND status='RUNNING'
+                  AND last_heartbeat_at < now() - (? * interval '1 second')
+                RETURNING owner_id,id,last_heartbeat_at
+            )
             UPDATE app.study_session_segment g
-            SET ended_at=s.last_heartbeat_at
-            FROM app.study_session s
-            WHERE s.owner_id=? AND s.status='PAUSED'
-              AND g.owner_id=s.owner_id AND g.session_id=s.id AND g.ended_at IS NULL
-            """,owner);
+            SET ended_at=recovered.last_heartbeat_at
+            FROM recovered
+            WHERE g.owner_id=recovered.owner_id
+              AND g.session_id=recovered.id
+              AND g.ended_at IS NULL
+            """,owner,HEARTBEAT_TIMEOUT_SECONDS);
     }
 
     private Activity mapActivity(ResultSet r)throws SQLException{return new Activity(r.getObject("id",UUID.class),r.getObject("plan_id",UUID.class),
