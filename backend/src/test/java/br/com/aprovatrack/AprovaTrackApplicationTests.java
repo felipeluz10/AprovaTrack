@@ -571,7 +571,9 @@ class AprovaTrackApplicationTests {
         mvc.perform(post("/api/study-sessions/"+manualPauseSessionId+"/pause").with(csrf()).session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PAUSED"));
         jdbcTemplate.update("""
-                UPDATE app.study_session SET last_heartbeat_at=now() - interval '3 minutes'
+                UPDATE app.study_session
+                SET started_at=now() - interval '4 minutes',
+                    last_heartbeat_at=now() - interval '3 minutes'
                 WHERE id=?::uuid
                 """,manualPauseSessionId);
         mvc.perform(get("/api/study-sessions/"+manualPauseSessionId).session(session))
