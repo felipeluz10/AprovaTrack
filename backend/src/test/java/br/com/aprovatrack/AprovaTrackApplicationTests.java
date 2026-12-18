@@ -509,6 +509,12 @@ class AprovaTrackApplicationTests {
         String sessionJson=sessionResult.getResponse().getContentAsString();
         int sessionIdStart=sessionJson.indexOf("id")+5;
         String sessionId=sessionJson.substring(sessionIdStart,sessionJson.indexOf(",",sessionIdStart)-1);
+        mvc.perform(get("/api/activities/"+activityId).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/study-sessions/"+sessionId+"/heartbeat").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/study-sessions/"+sessionId+"/pause").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
         mvc.perform(post("/api/activities/"+activityId+"/sessions").with(csrf()).session(session))
                 .andExpect(status().isConflict());
         mvc.perform(post("/api/study-sessions/"+sessionId+"/pause").with(csrf()).session(session))
