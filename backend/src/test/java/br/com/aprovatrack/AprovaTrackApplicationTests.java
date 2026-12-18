@@ -503,7 +503,9 @@ class AprovaTrackApplicationTests {
         String interruptedSessionId=interruptedSessionJson.substring(interruptedIdStart,
                 interruptedSessionJson.indexOf("\"",interruptedIdStart));
         jdbcTemplate.update("""
-                UPDATE app.study_session SET last_heartbeat_at=now() - interval '3 minutes'
+                UPDATE app.study_session
+                SET started_at=now() - interval '4 minutes',
+                    last_heartbeat_at=now() - interval '3 minutes'
                 WHERE id=?::uuid
                 """,interruptedSessionId);
         jdbcTemplate.update("""
