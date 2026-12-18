@@ -450,6 +450,33 @@ class AprovaTrackApplicationTests {
         String firstPlanId=firstPlanJson.substring(firstPlanJson.indexOf("\"id\":\"")+6,firstPlanJson.indexOf("\"",firstPlanJson.indexOf("\"id\":\"")+6));
         int firstItemStart=firstPlanJson.indexOf("\"items\":[{\"id\":\"")+16;
         String firstItemId=firstPlanJson.substring(firstItemStart,firstPlanJson.indexOf("\"",firstItemStart));
+        // A second authenticated account must not be able to read or mutate another owner's plan,
+        // plan item, activity, or study session by guessing their UUIDs.
+        String secondUserId = jdbcTemplate.queryForObject("""
+                INSERT INTO app.user_account(id,email,display_name,password_hash,enabled,created_at,updated_at)
+                SELECT gen_random_uuid(),'second.user@example.com','Second User',password_hash,TRUE,now(),now()
+                FROM app.user_account WHERE LOWER(email)='study.user@example.com'
+                RETURNING id
+                """, String.class);
+        assertThat(secondUserId).isNotBlank();
+        MvcResult secondCsrfResult = mvc.perform(get("/api/auth/csrf"))
+                .andExpect(status().isOk()).andReturn();
+        String secondCsrfJson = secondCsrfResult.getResponse().getContentAsString();
+        String secondCsrfToken = secondCsrfJson.substring(secondCsrfJson.indexOf("\"token\":\"") + 9,
+                secondCsrfJson.indexOf("\"", secondCsrfJson.indexOf("\"token\":\"") + 9));
+        var secondAnonymousSession = (org.springframework.mock.web.MockHttpSession) secondCsrfResult.getRequest().getSession(false);
+        MvcResult secondLoginResult = mvc.perform(post("/api/auth/login").session(secondAnonymousSession)
+                .header("X-CSRF-TOKEN", secondCsrfToken).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"second.user@example.com\",\"password\":\"a-long-test-password-2026\"}"))
+                .andExpect(status().isOk()).andReturn();
+        var secondSession = (org.springframework.mock.web.MockHttpSession) secondLoginResult.getRequest().getSession(false);
+        assertThat(secondSession).isNotNull();
+        mvc.perform(get("/api/study-plans/"+firstPlanId).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/study-plans/"+firstPlanId+"/items/"+firstItemId).with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"plannedDate":"2026-12-14","plannedMinutes":25}
+                        """)).andExpect(status().isNotFound());
         mvc.perform(put("/api/study-plans/"+firstPlanId+"/items/"+firstItemId).with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"plannedDate":"2026-12-14","plannedMinutes":45,"sequenceOrder":4}
@@ -482,6 +509,12 @@ class AprovaTrackApplicationTests {
         String sessionJson=sessionResult.getResponse().getContentAsString();
         int sessionIdStart=sessionJson.indexOf("id")+5;
         String sessionId=sessionJson.substring(sessionIdStart,sessionJson.indexOf(",",sessionIdStart)-1);
+        mvc.perform(get("/api/activities/"+activityId).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/study-sessions/"+sessionId+"/heartbeat").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/study-sessions/"+sessionId+"/pause").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
         mvc.perform(post("/api/activities/"+activityId+"/sessions").with(csrf()).session(session))
                 .andExpect(status().isConflict());
         mvc.perform(post("/api/study-sessions/"+sessionId+"/pause").with(csrf()).session(session))
