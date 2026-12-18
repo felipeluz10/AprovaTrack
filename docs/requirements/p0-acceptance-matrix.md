@@ -1,62 +1,65 @@
 # Matriz de aceite do P0 — AprovaTrack
 
 **Baseline:** MVP aprovado em 12/12/2026  
-**Regra de avaliação:** implementação aparente não equivale a aceite validado. Um critério só recebe **Validado** quando há evidência de teste executado que cubra o comportamento. CI de build, isoladamente, não valida fluxos de negócio.
+**Regra:** implementação aparente não equivale a aceite validado. Um critério só recebe **Validado** quando há evidência de teste de aceite que cubra o comportamento completo.
 
 ## Legenda
 
-- **Implementado — evidência pendente:** há código/fluxo identificável, mas falta teste de aceite suficiente.
-- **Teste automatizado existente:** há teste relacionado no repositório; ainda é necessário confirmar cobertura integral do critério.
-- **Pendente:** não foi encontrada evidência suficiente nesta auditoria.
+- **Implementado — evidência pendente:** código/fluxo identificado, mas falta teste de aceite suficiente.
+- **Teste automatizado parcial:** há teste executado para parte do critério; ainda faltam cenários ou validação integrada.
+- **Pendente:** não há evidência suficiente.
 - **Validado:** teste de aceite executado e aprovado, com evidência registrada.
 
 ## Critérios de aceite
 
-| ID | Critério | Evidência inicial na main | Estado da auditoria | Próxima verificação |
+| ID | Critério | Evidência registrada | Estado | Próxima verificação |
 |---|---|---|---|---|
-| CT01 | Cadastro, autenticação e acesso seguro | `AuthController`, `LoginView.vue`, bootstrap de primeiro acesso e sessão HTTP | Implementado — evidência pendente | Testar bootstrap, login, logout, CSRF e isolamento entre usuários contra API real |
-| CT02 | Biblioteca: categorias, disciplinas e hierarquia de conteúdos | Módulo de biblioteca e telas de conteúdos | Implementado — evidência pendente | Testar CRUD, hierarquia, ciclos, arquivamento e propriedade |
-| CT03 | Profundidades de aprendizagem por conteúdo | Modelo e operações da biblioteca | Implementado — evidência pendente | Testar configuração independente da hierarquia e persistência |
-| CT04 | Cadastro de concurso e edital versionado | Serviços e controllers de concursos/editais | Implementado — evidência pendente | Testar múltiplos concursos, versões e preservação da versão anterior |
-| CT05 | Mapeamento de itens do edital para conteúdos | `NoticeMappingService` e `NoticeCoverageService` | Implementado — evidência pendente | Testar relações muitos-para-muitos, profundidade exigida e cobertura sem dupla contagem |
-| CT06 | Objetivos, metas e disponibilidade | Serviços de objetivos/metas e configuração | Implementado — evidência pendente | Testar limites diários/semanais, descanso, exceções e persistência |
-| CT07 | Gerar proposta de planejamento semanal | `StudyPlanService` e `PlanningView.vue` | Implementado — evidência pendente | Testar respeito à disponibilidade, prioridades e justificativas |
-| CT08 | Editar, aprovar e versionar planejamento | Serviço/controller de planejamento e tela semanal | Implementado — evidência pendente | Testar aprovação explícita, histórico imutável e nova versão após edição |
-| CT09 | Criar e organizar atividades, subtarefas e blocos | `StudyActivityService` e telas de execução/planejamento | Implementado — evidência pendente | Testar múltiplos blocos, estados e separação entre tempo planejado e realizado |
-| CT10 | Iniciar, pausar, retomar e concluir sessões de estudo | `StudyActivityService` mantém sessões e segmentos ativos | Implementado — evidência pendente | Testar transições, concorrência, cálculo de tempo e persistência |
-| CT11 | Recuperar sessão interrompida sem contabilizar inatividade | Sessões RUNNING/PAUSED consultáveis via serviço | Pendente de validação | Simular encerramento abrupto do navegador/servidor; confirmar recuperação segura e correção auditável |
-| CT12 | Registrar questões e resultados agregados | Serviço de evidências e telas de avaliação | Implementado — evidência pendente | Testar consistência de quantidade/acertos/erros, data e associação a conteúdo |
-| CT13 | Registrar autoavaliação e evidências de aprendizagem | `LearningEvidenceService` e fluxo de execução | Implementado — evidência pendente | Testar vínculo com conteúdo/sessão e preservação do histórico |
-| CT14 | Revisões básicas e atualização de progresso/domínio | `StudyReviewService` e integração com evidências | Implementado — evidência pendente | Testar agendamento, conclusão, evidência e limites de carga |
-| CT15 | Dashboard, cobertura de edital, horas e relatório semanal | `DashboardService`, `DashboardView.vue` e documentação da API | Implementado — evidência pendente | Testar agregações por período/concurso e distinção entre cobertura, domínio e desempenho |
-| CT16 | Reorganizar atividades pendentes sem perder concluídas/parciais nem alterar plano silenciosamente | Fluxos de planejamento e atividades | Pendente de validação | Testar proposta de replanejamento, aprovação do usuário e preservação do histórico |
-| CT17 | Backup, restauração e exportação básica com proteção dos dados | `infrastructure/backup.sh`, `restore.sh` e runbook operacional | Implementado — teste real pendente | Executar backup e restauração em banco isolado; validar integridade e exportação básica |
+| CT01 | Cadastro, autenticação e acesso seguro | Teste backend cobre bootstrap, login, logout e isolamento de recursos por proprietário; frontend tem tratamento 401/403 e testes de componente (PRs #50, #51, #59). | Teste automatizado parcial | Validar login, logout, bootstrap e restauração após reload com frontend e API reais integrados. |
+| CT02 | Biblioteca: categorias, disciplinas e hierarquia de conteúdos | Fluxo de integração cobre criação, associação, hierarquia, ciclo, arquivamento e reativação. | Teste automatizado parcial | Ampliar isolamento multiusuário e validar operações no frontend. |
+| CT03 | Profundidades de aprendizagem por conteúdo | Integração cobre profundidades, objetivos e pré-requisitos, inclusive prevenção de ciclo. | Teste automatizado parcial | Cobrir edição/exclusão e diferenças entre níveis de profundidade. |
+| CT04 | Cadastro de concurso e edital versionado | Há fluxo de integração para múltiplos concursos, editais e versões. | Teste automatizado parcial | Cobrir atualização e preservação integral de versões anteriores e isolamento entre usuários. |
+| CT05 | Mapeamento de itens do edital para conteúdos | Serviços de mapeamento e cobertura estão implementados. | Implementado — evidência pendente | Testar muitos-para-muitos, profundidade exigida, remoção e cobertura sem dupla contagem. |
+| CT06 | Objetivos, metas e disponibilidade | Fluxo de integração cobre cadastro/atualização de meta e planejamento baseado em disponibilidade. | Teste automatizado parcial | Testar limites diários/semanais, descanso, exceções, concorrência e isolamento. |
+| CT07 | Gerar proposta de planejamento semanal | Teste backend gera planos e verifica versões, itens e integração com revisões. | Teste automatizado parcial | Validar distribuição completa, limites de disponibilidade e justificativas em cenários variados. |
+| CT08 | Editar, aprovar e versionar planejamento | Testes cobrem edição/exclusão DRAFT, bloqueio de alteração APPROVED e preservação do histórico/replanejamento (PRs #52, #54, #55, #58). | Teste automatizado parcial | Testar concorrência de edição/aprovação e aceite funcional ponta a ponta. |
+| CT09 | Criar e organizar atividades, subtarefas e blocos | Atividades são criadas a partir do plano e executadas por sessões. | Implementado — evidência pendente | Cobrir subtarefas e múltiplos blocos, transições e tempo planejado versus realizado. |
+| CT10 | Iniciar, pausar, retomar e concluir sessões de estudo | Integração cobre iniciar, pausar, retomar, concluir e impedir sessão simultânea; isolamento de sessão por usuário (PR #59). | Teste automatizado parcial | Cobrir concorrência entre comandos e reconciliação do tempo em cenários de falha. |
+| CT11 | Recuperar sessão interrompida sem contabilizar inatividade | PR #49 implementa heartbeat de 30s e timeout de 90s; PR #60 testa sessão stale, fechamento no último heartbeat, exclusão do downtime e idempotência. CI backend após merge passou (run #50366212633). | Teste automatizado parcial | Testar corrida heartbeat/recovery, pausa manual, múltiplas sessões e interrupção real no navegador. |
+| CT12 | Registrar questões e resultados agregados | Integração cobre validação de quantidades, agregação de questões/acertos/erros e acurácia. | Teste automatizado parcial | Cobrir datas, fontes, edição e associação a conteúdos/concursos. |
+| CT13 | Registrar autoavaliação e evidências de aprendizagem | Integração cobre autoavaliação, evidências de questões e agregados por conteúdo. | Teste automatizado parcial | Cobrir vínculo com sessão e preservação do histórico em alterações subsequentes. |
+| CT14 | Revisões básicas e atualização de progresso/domínio | Integração cobre criação/conclusão de revisão, tentativa, intervalo adaptativo e inclusão no planejamento. | Teste automatizado parcial | Cobrir limites de carga, reagendamento, falhas e histórico de domínio. |
+| CT15 | Dashboard, cobertura de edital, horas e relatório semanal | Teste de integração cobre agregados de dashboard para atividade, tempo, questões e acurácia. | Teste automatizado parcial | Cobrir cobertura de edital e filtros por concurso/período, incluindo reconciliação com domínio. |
+| CT16 | Reorganizar atividades pendentes sem perder concluídas/parciais nem alterar plano silenciosamente | Geração de nova versão preserva plano anterior e associa versão anterior; edição/aprovação é explícita. | Teste automatizado parcial | Testar especificamente pendências, atividades parciais/concluídas, proposta, aprovação e não alteração silenciosa. |
+| CT17 | Backup, restauração e exportação básica com proteção dos dados | PR #47 adicionou dump customizado, checksum SHA-256, validação e restore com confirmação. PR #53 executou round-trip real em PostgreSQL 18 isolado e CI passou. | Teste automatizado parcial | Definir/implementar exportação básica solicitada no aceite; validar criptografia/armazenamento externo e procedimento operacional. |
 
 ## Verificações transversais
 
-| Controle | Evidência inicial | Estado |
+| Controle | Evidência | Estado |
 |---|---|---|
-| Migrações versionadas e execução em CI | Flyway e workflow backend | Pendente de auditoria de cobertura |
-| Testes automatizados de backend | Existe teste de contexto; cobertura de domínio precisa ser inventariada | Pendente de auditoria |
-| Testes automatizados de frontend | `npm test` executa testes Node nativos em `src/*.test.mjs`; não foi encontrada configuração Vitest/Vue Test Utils | Pendente frente ao critério técnico registrado na issue #25 |
-| CI frontend | Workflow executa type-check/build; confirmar execução de testes no pipeline | Pendente de auditoria |
-| CI backup/restore | Workflow Infrastructure Scripts CI executado com sucesso em 16/12/2026 | Teste de sintaxe/contrato aprovado; não substitui restauração real |
-| Recuperação de sessão e consistência temporal | Sessões persistidas em segmentos; não há prova de recuperação abrupta nesta auditoria | Pendente |
-| Proteção de dados e isolamento por proprietário | Há verificações de owner nos serviços inspecionados | Pendente de teste negativo/integração |
-| Backup externo, criptografia e monitoramento | Runbook descreve execução local/cron; armazenamento remoto depende do ambiente | Pendente operacional |
+| Migrações versionadas | Flyway aplicado no teste de integração com PostgreSQL 18. | Automatizado; cobertura de migrações a inventariar. |
+| Backend CI | Maven verify com Testcontainers/PostgreSQL 18; PRs recentes executaram com sucesso. | Ativo; cobertura de domínio ainda incompleta. |
+| Frontend CI | Vitest/Vue Test Utils, type-check e build de produção configurados; PRs #50/#51 passaram. | Ativo; falta teste integrado contra API real. |
+| Isolamento por proprietário | PR #59 verifica acesso cruzado negado para planos, atividades e sessões. | Automatizado parcial; ampliar para biblioteca, materiais, concursos, metas e flashcards. |
+| Recuperação temporal | PR #60 cobre stale heartbeat, último instante ativo e idempotência. | Automatizado parcial; corrida e pausa manual pendentes. |
+| Backup/restauração | PR #53 executa backup e restore efetivos em banco PostgreSQL 18 isolado. | Round-trip automatizado aprovado; política operacional pendente. |
+| Backup externo, criptografia e monitoramento | Runbook descreve backup local e cron; destino remoto depende de configuração do ambiente. | Pendente operacional. |
+| Autenticação frontend/API | Fluxos e componentes existem; issue #25 permanece aberta. | Pendente de validação integrada real. |
 
-## Fora do P0 (não antecipar)
+## Fora do P0
 
-O baseline de produto mantém gestão avançada de materiais, leitor PDF integrado, rastreamento de posição, banco de questões completo, simulados, flashcards, exportações avançadas, IA, planejamento preditivo, integrações e PWA para versões posteriores. As entregas de materiais/leitor já presentes no repositório não devem ampliar o escopo de aceite do P0.
+Gestão avançada de materiais, leitor PDF, rastreamento de posição, banco de questões completo, simulados, flashcards, exportações avançadas, IA, planejamento preditivo, integrações e PWA não ampliam o baseline de aceite P0.
 
-## Resultado desta auditoria
+## Resultado da auditoria
 
-**P0 ainda não está validado.** Há implementação identificável para grande parte da jornada, mas a auditoria não encontrou evidência suficiente para declarar os critérios aprovados. As prioridades de fechamento são:
+**P0 ainda não está validado.** Existem testes automatizados importantes, mas vários critérios permanecem parciais e ainda faltam testes integrados/operacionais.
 
-1. Testes de integração dos fluxos críticos (autenticação/propriedade, planejamento/aprovação, atividade/sessão, evidências/dashboard).
-2. Recuperação de sessões interrompidas e consistência de replanejamento.
-3. Backup e restauração reais em ambiente isolado, além da exportação básica.
-4. Inventário e execução dos testes frontend/backend em CI.
-5. Atualização desta matriz com links para testes e resultados concretos.
+Prioridades de fechamento:
+
+1. Completar CT11 com corrida heartbeat/recovery e pausa manual.
+2. Validar autenticação frontend/API em ambiente integrado (issue #25).
+3. Completar CT16 com cenários explícitos de pendências e atividades parciais/concluídas.
+4. Definir e entregar exportação básica do CT17.
+5. Ampliar isolamento multiusuário para todos os módulos P0.
+6. Executar testes de aceite ponta a ponta e registrar evidências por critério.
 
 Nenhum critério deve ser marcado como **Validado** sem execução comprovada.
