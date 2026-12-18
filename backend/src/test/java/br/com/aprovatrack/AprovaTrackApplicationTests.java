@@ -462,8 +462,8 @@ class AprovaTrackApplicationTests {
         MvcResult secondCsrfResult = mvc.perform(get("/api/auth/csrf"))
                 .andExpect(status().isOk()).andReturn();
         String secondCsrfJson = secondCsrfResult.getResponse().getContentAsString();
-        String secondCsrfToken = secondCsrfJson.substring(secondCsrfJson.indexOf("\\"token\\":\\"") + 9,
-                secondCsrfJson.indexOf("\\"", secondCsrfJson.indexOf("\\"token\\":\\"") + 9));
+        String secondCsrfToken = secondCsrfJson.substring(secondCsrfJson.indexOf("\"token\":\"") + 9,
+                secondCsrfJson.indexOf("\"", secondCsrfJson.indexOf("\"token\":\"") + 9));
         var secondAnonymousSession = (org.springframework.mock.web.MockHttpSession) secondCsrfResult.getRequest().getSession(false);
         MvcResult secondLoginResult = mvc.perform(post("/api/auth/login").session(secondAnonymousSession)
                 .header("X-CSRF-TOKEN", secondCsrfToken).contentType(MediaType.APPLICATION_JSON)
