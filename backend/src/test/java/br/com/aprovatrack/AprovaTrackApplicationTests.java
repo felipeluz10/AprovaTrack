@@ -467,7 +467,7 @@ class AprovaTrackApplicationTests {
         var secondAnonymousSession = (org.springframework.mock.web.MockHttpSession) secondCsrfResult.getRequest().getSession(false);
         MvcResult secondLoginResult = mvc.perform(post("/api/auth/login").session(secondAnonymousSession)
                 .header("X-CSRF-TOKEN", secondCsrfToken).contentType(MediaType.APPLICATION_JSON)
-                .content("""{"email":"second.user@example.com","password":"a-long-test-password-2026"}"""))
+                .content("{\"email\":\"second.user@example.com\",\"password\":\"a-long-test-password-2026\"}"))
                 .andExpect(status().isOk()).andReturn();
         var secondSession = (org.springframework.mock.web.MockHttpSession) secondLoginResult.getRequest().getSession(false);
         assertThat(secondSession).isNotNull();
