@@ -560,6 +560,29 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PAUSED"))
                 .andExpect(jsonPath("$.activeSeconds").value(60));
 
+        // A manually paused session must remain untouched by stale-session recovery.
+        MvcResult manualPauseResult=mvc.perform(post("/api/activities/"+activityId+"/sessions")
+                .with(csrf()).session(session)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("RUNNING")).andReturn();
+        String manualPauseJson=manualPauseResult.getResponse().getContentAsString();
+        int manualPauseIdStart=manualPauseJson.indexOf("\\"id\\":\\"")+6;
+        String manualPauseSessionId=manualPauseJson.substring(manualPauseIdStart,
+                manualPauseJson.indexOf("\\"",manualPauseIdStart));
+        mvc.perform(post("/api/study-sessions/"+manualPauseSessionId+"/pause").with(csrf()).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PAUSED"));
+        jdbcTemplate.update("""
+                UPDATE app.study_session SET last_heartbeat_at=now() - interval '3 minutes'
+                WHERE id=?::uuid
+                """,manualPauseSessionId);
+        mvc.perform(get("/api/study-sessions/"+manualPauseSessionId).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PAUSED"));
+        Integer manuallyClosedSegments=jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM app.study_session_segment
+                WHERE session_id=?::uuid AND ended_at IS NOT NULL
+                  AND ended_at > now() - interval '90 seconds'
+                """,Integer.class,manualPauseSessionId);
+        assertThat(manuallyClosedSegments).isEqualTo(1);
+
         mvc.perform(post("/api/activities/"+activityId+"/question-results").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"questionCount":10,"correctCount":8,"incorrectCount":2,"source":"Simulado manual"}
