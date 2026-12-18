@@ -31,17 +31,11 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
 
-      - name: Download Maven Wrapper JAR
-        run: |
-          mkdir -p .mvn/wrapper
-          curl --retry 5 --retry-all-errors --retry-delay 2 -fL https://repo.maven.apache.org/maven2/org/apache/maven/wrapper/maven-wrapper/3.3.4/maven-wrapper-3.3.4.jar -o .mvn/wrapper/maven-wrapper.jar
-
-      - name: Verify Java and Maven Wrapper
+      - name: Verify Java and Maven
         run: |
           java -version
-          chmod +x mvnw
-          ./mvnw --version
+          mvn --version
 
       - name: Build and test with PostgreSQL Testcontainers
         working-directory: backend
-        run: ../mvnw --batch-mode --no-transfer-progress verify
+        run: mvn --batch-mode --no-transfer-progress verify
