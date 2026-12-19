@@ -14,7 +14,7 @@
 
 | ID | Critério | Evidência registrada | Estado | Próxima verificação |
 |---|---|---|---|---|
-| CT01 | Cadastro, autenticação e acesso seguro | Teste backend cobre bootstrap, login, logout e isolamento de recursos por proprietário; frontend tem tratamento 401/403 e testes de componente (PRs #50, #51, #59). | Teste automatizado parcial | Validar login, logout, bootstrap e restauração após reload com frontend e API reais integrados. |
+| CT01 | Cadastro, autenticação e acesso seguro | Testes backend cobrem bootstrap, login, logout e isolamento de recursos por proprietário (PRs #50, #51, #59); jornada real no navegador cobre bootstrap, login, dashboard, cookie HttpOnly, restauração após reload, logout e novo login (PR #80; execução P0 Browser E2E #50425474564 concluída com sucesso em 19/12/2026). | Validado | Manter a jornada E2E como regressão obrigatória em alterações de autenticação. |
 | CT02 | Biblioteca: categorias, disciplinas e hierarquia de conteúdos | Fluxo de integração cobre criação, associação, hierarquia, ciclo, arquivamento e reativação; PR #67 testa isolamento entre proprietários para categorias e conteúdos. | Teste automatizado parcial | Validar operações no frontend e ampliar isolamento para demais relações da biblioteca. |
 | CT03 | Profundidades de aprendizagem por conteúdo | Integração cobre profundidades, objetivos e pré-requisitos, inclusive prevenção de ciclo. | Teste automatizado parcial | Cobrir edição/exclusão e diferenças entre níveis de profundidade. |
 | CT04 | Cadastro de concurso e edital versionado | Há fluxo de integração para múltiplos concursos e editais/versões; PR #67 verifica que outro usuário não consegue consultar concurso alheio. | Teste automatizado parcial | Cobrir isolamento de editais/versões e preservação integral de versões anteriores. |
@@ -43,7 +43,7 @@
 | Recuperação temporal | PRs #60 e #63 cobrem stale heartbeat, último instante ativo, idempotência e preservação da pausa manual; PR #62 implementa a transição atômica; PR #65 testa duas leituras concorrentes da mesma sessão stale. | Automatizado parcial; concorrência heartbeat/recovery e interrupção real no navegador pendentes. |
 | Backup/restauração | PR #53 executa backup e restore efetivos em banco PostgreSQL 18 isolado. | Round-trip automatizado aprovado; política operacional pendente. |
 | Backup externo, criptografia e monitoramento | Runbook descreve backup local e cron; destino remoto depende de configuração do ambiente. | Pendente operacional. |
-| Autenticação frontend/API | Fluxos e componentes existem; issue #25 permanece aberta. | Pendente de validação integrada real. |
+| Autenticação frontend/API | PR #80 adicionou jornada Playwright contra frontend e API reais; execução #50425474564 concluída com sucesso. | Validado para a jornada de autenticação coberta; ampliar cenários somente se houver mudança de contrato. |
 
 ## Fora do P0
 
@@ -56,7 +56,7 @@ Gestão avançada de materiais, leitor PDF, rastreamento de posição, banco de 
 Prioridades de fechamento:
 
 1. Completar CT11 com corrida concorrente heartbeat/recovery e interrupção real no navegador.
-2. Validar autenticação frontend/API em ambiente integrado (issue #25).
+2. Manter a jornada integrada de autenticação no CI e ampliar a cobertura conforme novos fluxos forem adicionados.
 3. Completar CT16 com cenários explícitos de pendências e atividades parciais/concluídas.
 4. Definir e entregar exportação básica do CT17.
 5. Ampliar isolamento multiusuário para editais/versões, mapeamentos, histórico de progresso, disponibilidade e demais relações P0.
