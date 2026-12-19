@@ -29,5 +29,5 @@ jobs:
             echo "No lockfile changes to commit."
           else
             git commit -m "chore(frontend): add reproducible npm lockfile"
-            git push
+            git push origin HEAD:chore/generate-frontend-lockfile
           fi
