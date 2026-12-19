@@ -473,15 +473,15 @@ class AprovaTrackApplicationTests {
         assertThat(secondSession).isNotNull();
         // Cross-owner reads and writes must not expose nested notice/version/mapping or goal history.
         mvc.perform(get("/api/contests/"+contestId+"/notices").session(secondSession))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+                .andExpect(status().isNotFound());
         mvc.perform(get("/api/notices/"+noticeId+"/versions").session(secondSession))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+                .andExpect(status().isNotFound());
         mvc.perform(get("/api/notice-versions/"+versionOneId+"/items").session(secondSession))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+                .andExpect(status().isNotFound());
         mvc.perform(get("/api/notice-versions/"+versionOneId+"/mappings").session(secondSession))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+                .andExpect(status().isNotFound());
         mvc.perform(get("/api/notice-versions/"+versionOneId+"/items/"+itemOneId+"/mappings").session(secondSession))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+                .andExpect(status().isNotFound());
         mvc.perform(get("/api/notice-versions/compare").param("before",versionOneId).param("after",versionTwoId)
                 .session(secondSession)).andExpect(status().isNotFound());
         mvc.perform(put("/api/notice-mappings/"+mappingId).with(csrf()).session(secondSession)
