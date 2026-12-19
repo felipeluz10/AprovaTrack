@@ -12,7 +12,7 @@ Copie `.env.example` para `.env.local` se precisar alterar a URL da API. No dese
 
 ## Desenvolvimento
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
