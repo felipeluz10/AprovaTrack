@@ -28,7 +28,7 @@ jobs:
           node-version: "22"
       - name: Install dependencies
         working-directory: frontend
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Run frontend tests
         working-directory: frontend
         run: npm test
