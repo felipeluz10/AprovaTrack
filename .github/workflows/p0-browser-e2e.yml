@@ -1,0 +1,107 @@
+name: P0 Browser E2E
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - ".github/workflows/p0-browser-e2e.yml"
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - ".github/workflows/p0-browser-e2e.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  auth-browser-e2e:
+    name: Authentication browser journey
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: aprovatrack
+          POSTGRES_USER: aprovatrack
+          POSTGRES_PASSWORD: aprovatrack_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U aprovatrack -d aprovatrack"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DB_URL: jdbc:postgresql://localhost:5432/aprovatrack
+      DB_USERNAME: aprovatrack
+      DB_PASSWORD: aprovatrack_dev
+      BOOTSTRAP_TOKEN: p0-e2e-only-bootstrap-token
+      SESSION_COOKIE_SECURE: "false"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Build backend
+        working-directory: backend
+        run: mvn --batch-mode --no-transfer-progress -DskipTests package
+
+      - name: Start backend
+        run: |
+          java -jar backend/target/aprovatrack-api-0.1.0-SNAPSHOT.jar > /tmp/aprovatrack-backend.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:8080/actuator/health; then
+              echo "Backend is ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/aprovatrack-backend.log
+          exit 1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+
+      - name: Install Playwright and Chromium
+        working-directory: frontend
+        run: |
+          npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium
+
+      - name: Start frontend
+        working-directory: frontend
+        run: |
+          npm run dev -- --host 127.0.0.1 > /tmp/aprovatrack-frontend.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:5173/login > /dev/null; then
+              echo "Frontend is ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/aprovatrack-frontend.log
+          exit 1
+
+      - name: Run real-browser authentication journey
+        working-directory: frontend
+        env:
+          E2E_BOOTSTRAP_TOKEN: p0-e2e-only-bootstrap-token
+          E2E_BASE_URL: http://127.0.0.1:5173
+        run: node e2e/auth-journey.mjs
