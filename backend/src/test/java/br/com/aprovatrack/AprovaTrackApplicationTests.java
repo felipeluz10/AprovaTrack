@@ -471,6 +471,32 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isOk()).andReturn();
         var secondSession = (org.springframework.mock.web.MockHttpSession) secondLoginResult.getRequest().getSession(false);
         assertThat(secondSession).isNotNull();
+        // Cross-owner reads and writes must not expose nested notice/version/mapping or goal history.
+        mvc.perform(get("/api/contests/"+contestId+"/notices").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/notices/"+noticeId+"/versions").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/notice-versions/"+versionOneId+"/items").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/notice-versions/"+versionOneId+"/mappings").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/notice-versions/"+versionOneId+"/items/"+itemOneId+"/mappings").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/notice-versions/compare").param("before",versionOneId).param("after",versionTwoId)
+                .session(secondSession)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/notice-mappings/"+mappingId).with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"contentId":"%s","status":"CONFIRMED","origin":"MANUAL"}
+                        """.formatted(child))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/study-goals/"+studyGoalId+"/children").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/study-goals/"+studyGoalId+"/progress").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/study-goals/"+studyGoalId+"/progress").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"measuredValue":1,"note":"tentativa de acesso cruzado"}
+                        """)).andExpect(status().isNotFound());
+
         // Cross-owner reads must not disclose library, material, contest, or goal resources.
         mvc.perform(get("/api/library/categories/"+categoryId+"/disciplines").session(secondSession))
                 .andExpect(status().isNotFound());
