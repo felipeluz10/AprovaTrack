@@ -20,7 +20,7 @@ permissions:
 jobs:
   auth-browser-e2e:
     name: Authentication browser journey
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:18
