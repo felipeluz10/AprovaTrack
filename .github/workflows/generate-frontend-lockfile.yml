@@ -1,9 +1,8 @@
 name: Generate frontend lockfile
 
 on:
-  push:
-    branches:
-      - chore/generate-frontend-lockfile
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: write
