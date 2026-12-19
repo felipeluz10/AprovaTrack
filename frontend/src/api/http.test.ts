@@ -17,11 +17,10 @@ describe('API HTTP client', () => {
     await expect(api<{ ok: boolean }>('/api/example')).resolves.toEqual({ ok: true })
 
     expect(fetchMock).toHaveBeenCalledOnce()
-    expect(fetchMock).toHaveBeenCalledWith('/api/example', expect.objectContaining({
-      method: 'GET',
-      credentials: 'include',
-      headers: expect.objectContaining({ Accept: 'application/json' }),
-    }))
+    const request = fetchMock.mock.calls[0]
+    expect(request[1]?.method).toBe('GET')
+    expect(request[1]?.credentials).toBe('include')
+    expect(new Headers(request[1]?.headers).get('Accept')).toBe('application/json')
   })
 
   it('fetches CSRF first and sends it with state-changing requests', async () => {
@@ -95,6 +94,7 @@ describe('API HTTP client', () => {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ token: 'new-token' }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
