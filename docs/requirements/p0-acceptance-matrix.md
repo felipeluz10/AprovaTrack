@@ -15,11 +15,11 @@
 | ID | Critério | Evidência registrada | Estado | Próxima verificação |
 |---|---|---|---|---|
 | CT01 | Cadastro, autenticação e acesso seguro | Teste backend cobre bootstrap, login, logout e isolamento de recursos por proprietário; frontend tem tratamento 401/403 e testes de componente (PRs #50, #51, #59). | Teste automatizado parcial | Validar login, logout, bootstrap e restauração após reload com frontend e API reais integrados. |
-| CT02 | Biblioteca: categorias, disciplinas e hierarquia de conteúdos | Fluxo de integração cobre criação, associação, hierarquia, ciclo, arquivamento e reativação. | Teste automatizado parcial | Ampliar isolamento multiusuário e validar operações no frontend. |
+| CT02 | Biblioteca: categorias, disciplinas e hierarquia de conteúdos | Fluxo de integração cobre criação, associação, hierarquia, ciclo, arquivamento e reativação; PR #67 testa isolamento entre proprietários para categorias e conteúdos. | Teste automatizado parcial | Validar operações no frontend e ampliar isolamento para demais relações da biblioteca. |
 | CT03 | Profundidades de aprendizagem por conteúdo | Integração cobre profundidades, objetivos e pré-requisitos, inclusive prevenção de ciclo. | Teste automatizado parcial | Cobrir edição/exclusão e diferenças entre níveis de profundidade. |
-| CT04 | Cadastro de concurso e edital versionado | Há fluxo de integração para múltiplos concursos, editais e versões. | Teste automatizado parcial | Cobrir atualização e preservação integral de versões anteriores e isolamento entre usuários. |
-| CT05 | Mapeamento de itens do edital para conteúdos | Serviços de mapeamento e cobertura estão implementados. | Implementado — evidência pendente | Testar muitos-para-muitos, profundidade exigida, remoção e cobertura sem dupla contagem. |
-| CT06 | Objetivos, metas e disponibilidade | Fluxo de integração cobre cadastro/atualização de meta e planejamento baseado em disponibilidade. | Teste automatizado parcial | Testar limites diários/semanais, descanso, exceções, concorrência e isolamento. |
+| CT04 | Cadastro de concurso e edital versionado | Há fluxo de integração para múltiplos concursos e editais/versões; PR #67 verifica que outro usuário não consegue consultar concurso alheio. | Teste automatizado parcial | Cobrir isolamento de editais/versões e preservação integral de versões anteriores. |
+| CT05 | Mapeamento de itens do edital para conteúdos | Serviços de mapeamento e cobertura estão implementados. | Implementado — evidência pendente | Testar muitos-para-muitos, profundidade exigida, remoção, isolamento e cobertura sem dupla contagem. |
+| CT06 | Objetivos, metas e disponibilidade | Fluxo de integração cobre cadastro/atualização de meta e planejamento baseado em disponibilidade; PR #67 verifica isolamento de metas entre usuários. | Teste automatizado parcial | Testar limites diários/semanais, descanso, exceções, concorrência e isolamento de disponibilidade. |
 | CT07 | Gerar proposta de planejamento semanal | Teste backend gera planos e verifica versões, itens e integração com revisões. | Teste automatizado parcial | Validar distribuição completa, limites de disponibilidade e justificativas em cenários variados. |
 | CT08 | Editar, aprovar e versionar planejamento | Testes cobrem edição/exclusão DRAFT, bloqueio de alteração APPROVED e preservação do histórico/replanejamento (PRs #52, #54, #55, #58). | Teste automatizado parcial | Testar concorrência de edição/aprovação e aceite funcional ponta a ponta. |
 | CT09 | Criar e organizar atividades, subtarefas e blocos | Atividades são criadas a partir do plano e executadas por sessões. | Implementado — evidência pendente | Cobrir subtarefas e múltiplos blocos, transições e tempo planejado versus realizado. |
@@ -39,7 +39,7 @@
 | Migrações versionadas | Flyway aplicado no teste de integração com PostgreSQL 18. | Automatizado; cobertura de migrações a inventariar. |
 | Backend CI | Maven verify com Testcontainers/PostgreSQL 18; PRs recentes executaram com sucesso. | Ativo; cobertura de domínio ainda incompleta. |
 | Frontend CI | Vitest/Vue Test Utils, type-check e build de produção configurados; PRs #50/#51 passaram. | Ativo; falta teste integrado contra API real. |
-| Isolamento por proprietário | PR #59 verifica acesso cruzado negado para planos, atividades e sessões. | Automatizado parcial; ampliar para biblioteca, materiais, concursos, metas e flashcards. |
+| Isolamento por proprietário | PR #59 verifica acesso cruzado negado para planos, atividades e sessões; PR #67 amplia os testes para categorias, conteúdos, materiais, concursos, metas e flashcards (incluindo tentativas e filtro por deck). Backend CI run #50416637327: sucesso. | Automatizado parcial; ainda ampliar para editais/versões, mapeamentos, histórico de progresso, disponibilidade e demais relações P0. |
 | Recuperação temporal | PRs #60 e #63 cobrem stale heartbeat, último instante ativo, idempotência e preservação da pausa manual; PR #62 implementa a transição atômica; PR #65 testa duas leituras concorrentes da mesma sessão stale. | Automatizado parcial; concorrência heartbeat/recovery e interrupção real no navegador pendentes. |
 | Backup/restauração | PR #53 executa backup e restore efetivos em banco PostgreSQL 18 isolado. | Round-trip automatizado aprovado; política operacional pendente. |
 | Backup externo, criptografia e monitoramento | Runbook descreve backup local e cron; destino remoto depende de configuração do ambiente. | Pendente operacional. |
@@ -59,7 +59,7 @@ Prioridades de fechamento:
 2. Validar autenticação frontend/API em ambiente integrado (issue #25).
 3. Completar CT16 com cenários explícitos de pendências e atividades parciais/concluídas.
 4. Definir e entregar exportação básica do CT17.
-5. Ampliar isolamento multiusuário para todos os módulos P0.
+5. Ampliar isolamento multiusuário para editais/versões, mapeamentos, histórico de progresso, disponibilidade e demais relações P0.
 6. Executar testes de aceite ponta a ponta e registrar evidências por critério.
 
 Nenhum critério deve ser marcado como **Validado** sem execução comprovada.
