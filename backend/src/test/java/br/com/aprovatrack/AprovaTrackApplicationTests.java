@@ -471,6 +471,17 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isOk()).andReturn();
         var secondSession = (org.springframework.mock.web.MockHttpSession) secondLoginResult.getRequest().getSession(false);
         assertThat(secondSession).isNotNull();
+        // Cross-owner reads must not disclose library, material, contest, or goal resources.
+        mvc.perform(get("/api/library/categories/"+categoryId+"/disciplines").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/contents/"+child).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/materials/"+materialId).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/contests/"+contestId).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/study-goals/"+studyGoalId).session(secondSession))
+                .andExpect(status().isNotFound());
         mvc.perform(get("/api/study-plans/"+firstPlanId).session(secondSession))
                 .andExpect(status().isNotFound());
         mvc.perform(put("/api/study-plans/"+firstPlanId+"/items/"+firstItemId).with(csrf()).session(secondSession)
@@ -652,6 +663,11 @@ class AprovaTrackApplicationTests {
                         """)).andExpect(status().isCreated()).andReturn();
         String cardJson=cardResult.getResponse().getContentAsString();
         String cardId=cardJson.substring(cardJson.indexOf("id")+5,cardJson.indexOf(",")-1);
+        // A second owner cannot read the card, its attempts, or see it through a foreign deck filter.
+        mvc.perform(get("/api/flashcards/"+cardId).session(secondSession)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/flashcards/"+cardId+"/attempts").session(secondSession)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/flashcards").param("deckId",deckId).session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(put("/api/flashcards/"+cardId+"/decks/"+deckId).with(csrf()).session(session))
                 .andExpect(status().isNoContent());
         mvc.perform(put("/api/flashcards/"+cardId+"/contents/"+child).with(csrf()).session(session))
