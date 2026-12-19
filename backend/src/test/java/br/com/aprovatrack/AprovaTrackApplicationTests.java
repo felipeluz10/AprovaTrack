@@ -545,7 +545,7 @@ class AprovaTrackApplicationTests {
         assertThat(activityIdMatcher.find()).isTrue();
         String secondActivityId=activityIdMatcher.group(1);
         mvc.perform(put("/api/activities/"+secondActivityId+"/status").with(csrf()).session(session)
-                .contentType(MediaType.APPLICATION_JSON).content("""{"status":"PARTIAL"}"""))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"PARTIAL\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PARTIAL"));
         mvc.perform(post("/api/study-plans/"+firstPlanId+"/activities").with(csrf()).session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
@@ -739,7 +739,7 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
 
         mvc.perform(put("/api/activities/"+firstActivityId+"/status").with(csrf()).session(session)
-                .contentType(MediaType.APPLICATION_JSON).content("""{"status":"COMPLETED"}"""))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"COMPLETED\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"));
         MvcResult secondPlanResult=mvc.perform(post("/api/study-plans/generate").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
