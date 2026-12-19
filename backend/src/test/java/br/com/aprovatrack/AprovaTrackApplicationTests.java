@@ -555,10 +555,34 @@ class AprovaTrackApplicationTests {
                   AND ended_at=(SELECT last_heartbeat_at FROM app.study_session WHERE id=?::uuid)
                 """,Integer.class,interruptedSessionId,interruptedSessionId);
         assertThat(closedSegments).isEqualTo(1);
-        // Recovery is idempotent: a second read must not add elapsed downtime.
+        // Recovery is idempotent: concurrent reads must not double-close or extend the segment.
+        var recoveryPool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var recoveryStart = new java.util.concurrent.CountDownLatch(1);
+            var recoveryOne = recoveryPool.submit(() -> {
+                recoveryStart.await();
+                return mvc.perform(get("/api/study-sessions/"+interruptedSessionId).session(session))
+                        .andReturn().getResponse().getStatus();
+            });
+            var recoveryTwo = recoveryPool.submit(() -> {
+                recoveryStart.await();
+                return mvc.perform(get("/api/study-sessions/"+interruptedSessionId).session(session))
+                        .andReturn().getResponse().getStatus();
+            });
+            recoveryStart.countDown();
+            assertThat(recoveryOne.get()).isEqualTo(200);
+            assertThat(recoveryTwo.get()).isEqualTo(200);
+        } finally {
+            recoveryPool.shutdownNow();
+        }
         mvc.perform(get("/api/study-sessions/"+interruptedSessionId).session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PAUSED"))
                 .andExpect(jsonPath("$.activeSeconds").value(60));
+        Integer concurrentlyClosedSegments=jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM app.study_session_segment
+                WHERE session_id=?::uuid AND ended_at IS NOT NULL
+                """,Integer.class,interruptedSessionId);
+        assertThat(concurrentlyClosedSegments).isEqualTo(1);
 
         // A manually paused session must remain untouched by stale-session recovery.
         MvcResult manualPauseResult=mvc.perform(post("/api/activities/"+activityId+"/sessions")
