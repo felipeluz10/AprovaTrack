@@ -17,6 +17,7 @@ describe('router authentication guards', () => {
     authState.user = null
     authState.restore.mockReset().mockResolvedValue(undefined)
     await router.push('/login')
+    authState.restore.mockClear()
   })
 
   it('redirects unauthenticated users from protected pages to login', async () => {
@@ -45,6 +46,7 @@ describe('router authentication guards', () => {
       displayName: 'Estudante',
     }
 
+    await router.push('/planning')
     await router.push('/login')
 
     expect(router.currentRoute.value.name).toBe('dashboard')
