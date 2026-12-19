@@ -568,9 +568,6 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("RUNNING"));
         mvc.perform(post("/api/study-sessions/"+sessionId+"/finish").with(csrf()).session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"));
-        mvc.perform(put("/api/activities/"+firstActivityId+"/status").with(csrf()).session(session)
-                .contentType(MediaType.APPLICATION_JSON).content("""{"status":"COMPLETED"}"""))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"));
         mvc.perform(get("/api/activities/"+activityId).session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("IN_PROGRESS"));
 
@@ -741,6 +738,9 @@ class AprovaTrackApplicationTests {
         mvc.perform(get("/api/activities").session(session).param("status","IN_PROGRESS"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
 
+        mvc.perform(put("/api/activities/"+firstActivityId+"/status").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""{"status":"COMPLETED"}"""))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"));
         MvcResult secondPlanResult=mvc.perform(post("/api/study-plans/generate").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"weekStart":"2026-12-14"}
