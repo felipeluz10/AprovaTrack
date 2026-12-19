@@ -645,6 +645,71 @@ class AprovaTrackApplicationTests {
                   AND ended_at > now() - interval '90 seconds'
                 """,Integer.class,manualPauseSessionId);
         assertThat(manuallyClosedSegments).isEqualTo(1);
+        
+        // Race a heartbeat against stale-session recovery. Exactly one transition wins:
+        // either the heartbeat refreshes the lease, or recovery pauses at the last heartbeat.
+        MvcResult racingSessionResult=mvc.perform(post("/api/activities/"+activityId+"/sessions")
+                .with(csrf()).session(session)).andExpect(status().isCreated()).andReturn();
+        String racingSessionJson=racingSessionResult.getResponse().getContentAsString();
+        int racingIdStart=racingSessionJson.indexOf("\"id\":\"")+6;
+        String racingSessionId=racingSessionJson.substring(racingIdStart,
+                racingSessionJson.indexOf("\"",racingIdStart));
+        jdbcTemplate.update("""
+                UPDATE app.study_session
+                SET started_at=now() - interval '4 minutes',
+                    last_heartbeat_at=now() - interval '3 minutes'
+                WHERE id=?::uuid
+                """,racingSessionId);
+        jdbcTemplate.update("""
+                UPDATE app.study_session_segment
+                SET started_at=now() - interval '4 minutes'
+                WHERE session_id=?::uuid AND ended_at IS NULL
+                """,racingSessionId);
+        var racePool=java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var raceStart=new java.util.concurrent.CountDownLatch(1);
+            var heartbeatCall=racePool.submit(() -> {
+                raceStart.await();
+                return mvc.perform(post("/api/study-sessions/"+racingSessionId+"/heartbeat")
+                        .with(csrf()).session(session)).andReturn().getResponse().getStatus();
+            });
+            var recoveryCall=racePool.submit(() -> {
+                raceStart.await();
+                return mvc.perform(get("/api/study-sessions/"+racingSessionId).session(session))
+                        .andReturn().getResponse().getStatus();
+            });
+            raceStart.countDown();
+            int heartbeatStatus=heartbeatCall.get();
+            int recoveryStatus=recoveryCall.get();
+            assertThat(heartbeatStatus).isIn(200,409);
+            assertThat(recoveryStatus).isEqualTo(200);
+        } finally {
+            racePool.shutdownNow();
+        }
+        String racingFinalStatus=jdbcTemplate.queryForObject(
+                "SELECT status FROM app.study_session WHERE id=?::uuid",String.class,racingSessionId);
+        Integer racingClosedSegments=jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM app.study_session_segment
+                WHERE session_id=?::uuid AND ended_at IS NOT NULL
+                """,Integer.class,racingSessionId);
+        if ("PAUSED".equals(racingFinalStatus)) {
+            assertThat(racingClosedSegments).isEqualTo(1);
+            Integer recoveredAtHeartbeat=jdbcTemplate.queryForObject("""
+                    SELECT COUNT(*) FROM app.study_session_segment g
+                    JOIN app.study_session s ON s.id=g.session_id AND s.owner_id=g.owner_id
+                    WHERE g.session_id=?::uuid AND g.ended_at=s.last_heartbeat_at
+                    """,Integer.class,racingSessionId);
+            assertThat(recoveredAtHeartbeat).isEqualTo(1);
+        } else {
+            assertThat(racingFinalStatus).isEqualTo("RUNNING");
+            assertThat(racingClosedSegments).isZero();
+            Integer freshHeartbeat=jdbcTemplate.queryForObject("""
+                    SELECT COUNT(*) FROM app.study_session
+                    WHERE id=?::uuid AND last_heartbeat_at >= now() - interval '90 seconds'
+                    """,Integer.class,racingSessionId);
+            assertThat(freshHeartbeat).isEqualTo(1);
+        }
+
 
         mvc.perform(post("/api/activities/"+activityId+"/question-results").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
