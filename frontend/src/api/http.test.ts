@@ -107,7 +107,7 @@ describe('API HTTP client', () => {
     await invalidateCsrf()
     await api('/api/second-change', { method: 'POST', body: '{}' })
 
-    const lastRequest = fetchMock.mock.calls[2]
+    const lastRequest = fetchMock.mock.calls[3]
     expect(new Headers(lastRequest[1]?.headers).get('X-CSRF-TOKEN')).toBe('new-token')
   })
 })
