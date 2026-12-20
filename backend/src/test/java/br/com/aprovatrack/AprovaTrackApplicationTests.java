@@ -738,6 +738,12 @@ class AprovaTrackApplicationTests {
         mvc.perform(get("/api/activities").session(session).param("status","IN_PROGRESS"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
 
+        // Close the deliberately paused session before changing the activity status.
+        mvc.perform(post("/api/study-sessions/"+manualPauseSessionId+"/resume").with(csrf()).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("RUNNING"));
+        mvc.perform(post("/api/study-sessions/"+manualPauseSessionId+"/finish").with(csrf()).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"));
+
         mvc.perform(put("/api/activities/"+firstActivityId+"/status").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"COMPLETED\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"));
