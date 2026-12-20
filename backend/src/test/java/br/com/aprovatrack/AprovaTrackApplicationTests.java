@@ -799,6 +799,16 @@ class AprovaTrackApplicationTests {
         MvcResult reviewActivities=mvc.perform(post("/api/study-plans/"+fourthPlanId+"/activities").with(csrf()).session(session))
                 .andExpect(status().isOk()).andReturn();
         assertThat(reviewActivities.getResponse().getContentAsString()).contains(secondReviewId);
+        // Replanning and materializing must reuse the existing logical activities,
+        // preserving their identifiers and progress instead of creating duplicates.
+        mvc.perform(get("/api/activities").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3));
+        mvc.perform(get("/api/activities/"+firstActivityId).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.planId").value(fourthPlanId));
+        mvc.perform(get("/api/activities/"+secondActivityId).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PARTIAL"))
+                .andExpect(jsonPath("$.planId").value(fourthPlanId));
         MvcResult repeatedActivities=mvc.perform(post("/api/study-plans/"+fourthPlanId+"/activities").with(csrf()).session(session))
                 .andExpect(status().isOk()).andReturn();
         assertThat(repeatedActivities.getResponse().getContentAsString()).contains(secondReviewId);
