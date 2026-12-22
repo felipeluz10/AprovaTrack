@@ -41,6 +41,7 @@ jobs:
       DB_PASSWORD: aprovatrack_dev
       BOOTSTRAP_TOKEN: p0-e2e-only-bootstrap-token
       SESSION_COOKIE_SECURE: "false"
+      APP_STUDY_SESSION_HEARTBEAT_TIMEOUT_SECONDS: "5"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
