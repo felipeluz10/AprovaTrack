@@ -14,8 +14,6 @@ import java.util.*;
 @Service
 public class StudyActivityService {
     private final JdbcTemplate jdbc;
-    public StudyActivityService(JdbcTemplate jdbc){this.jdbc=jdbc;}
-
     public record Activity(UUID id,UUID planId,UUID planItemId,UUID goalId,UUID contestId,UUID contentId,UUID reviewId,
         String title,String activityKind,LocalDate plannedDate,int plannedMinutes,String status,
         long activeSeconds,Instant createdAt,Instant completedAt){}
