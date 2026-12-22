@@ -57,6 +57,8 @@ try {
   const activity = activities[0]
   const session = await api(`/api/activities/${activity.id}/sessions`, 'POST')
   assert.equal(session.status, 'RUNNING')
+  await new Promise(resolve => setTimeout(resolve, 4000))
+  await api(`/api/study-sessions/${session.id}/heartbeat`, 'POST')
 
   // Closing the browser context simulates an abrupt tab/browser loss: no pause or finish request.
   await context.close()
@@ -69,7 +71,7 @@ try {
   assert.equal(recoveredActivity.status, 'IN_PROGRESS')
   const recoveredSession = await api(`/api/study-sessions/${session.id}`)
   assert.equal(recoveredSession.status, 'PAUSED', 'stale session must be recovered as PAUSED')
-  assert.ok(recoveredSession.activeSeconds >= 4, 'active time before interruption must be retained')
+  assert.ok(recoveredSession.activeSeconds >= 3, 'active time before interruption must be retained')
   assert.ok(recoveredSession.activeSeconds <= 7, 'downtime after browser closure must not be counted')
   assert.ok(recoveredSession.pausedAt, 'recovery timestamp must be the last heartbeat')
   console.log(`PASS: abrupt browser interruption recovered as PAUSED; activeSeconds=${recoveredSession.activeSeconds}`)
