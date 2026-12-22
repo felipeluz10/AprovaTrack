@@ -1,6 +1,7 @@
 package br.com.aprovatrack.planning.application;
 
 import jakarta.persistence.EntityNotFoundException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -13,14 +14,19 @@ import java.util.*;
 @Service
 public class StudyActivityService {
     private final JdbcTemplate jdbc;
-    public StudyActivityService(JdbcTemplate jdbc){this.jdbc=jdbc;}
-
     public record Activity(UUID id,UUID planId,UUID planItemId,UUID goalId,UUID contestId,UUID contentId,UUID reviewId,
         String title,String activityKind,LocalDate plannedDate,int plannedMinutes,String status,
         long activeSeconds,Instant createdAt,Instant completedAt){}
     public record Session(UUID id,UUID activityId,String status,Instant startedAt,Instant pausedAt,Instant endedAt,long activeSeconds){}
     public record StatusRequest(String status){}
-    private static final long HEARTBEAT_TIMEOUT_SECONDS = 90;
+    private final long heartbeatTimeoutSeconds;
+
+    public StudyActivityService(JdbcTemplate jdbc,
+        @Value("${app.study-session.heartbeat-timeout-seconds:90}") long heartbeatTimeoutSeconds){
+        if(heartbeatTimeoutSeconds < 1) throw new IllegalArgumentException("Heartbeat timeout must be positive");
+        this.jdbc=jdbc;
+        this.heartbeatTimeoutSeconds=heartbeatTimeoutSeconds;
+    }
 
     @Transactional
     public List<Activity> createFromApprovedPlan(UUID owner,UUID planId){
@@ -161,7 +167,7 @@ public class StudyActivityService {
             WHERE g.owner_id=recovered.owner_id
               AND g.session_id=recovered.id
               AND g.ended_at IS NULL
-            """,owner,HEARTBEAT_TIMEOUT_SECONDS);
+            """,owner,heartbeatTimeoutSeconds);
     }
 
     private Activity mapActivity(ResultSet r)throws SQLException{return new Activity(r.getObject("id",UUID.class),r.getObject("plan_id",UUID.class),

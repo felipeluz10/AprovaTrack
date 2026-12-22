@@ -430,11 +430,11 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
         mvc.perform(post("/api/study-goals/"+studyGoalId+"/progress").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
-                        {"measuredValue":120,"note":"Estudo de teoria"}
+                        {"measuredValue":120,"note":"Estudo de teoria","measuredAt":"2026-12-20T12:00:00Z"}
                         """)).andExpect(status().isCreated());
         mvc.perform(post("/api/study-goals/"+studyGoalId+"/progress").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
-                        {"measuredValue":90,"note":"Resolução de questões"}
+                        {"measuredValue":90,"note":"Resolução de questões","measuredAt":"2026-12-20T13:00:00Z"}
                         """)).andExpect(status().isCreated());
         mvc.perform(get("/api/study-goals/"+studyGoalId).session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.currentProgress").value(210))
@@ -670,7 +670,7 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].questionCount").value(15))
                 .andExpect(jsonPath("$[0].accuracy").value(80.0)).andExpect(jsonPath("$[0].assessmentCount").value(1));
 
-        mvc.perform(get("/api/dashboard/overview").param("from","2026-12-14").param("to","2026-12-20")
+        mvc.perform(get("/api/dashboard/overview").param("from","2026-12-14").param("to","2026-12-22")
                 .session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.plannedMinutes").value(100))
                 .andExpect(jsonPath("$.activityCount").value(2)).andExpect(jsonPath("$.questionCount").value(15))

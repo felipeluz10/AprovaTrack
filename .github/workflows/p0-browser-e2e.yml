@@ -41,6 +41,7 @@ jobs:
       DB_PASSWORD: aprovatrack_dev
       BOOTSTRAP_TOKEN: p0-e2e-only-bootstrap-token
       SESSION_COOKIE_SECURE: "false"
+      APP_STUDY_SESSION_HEARTBEAT_TIMEOUT_SECONDS: "5"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -105,3 +106,9 @@ jobs:
           E2E_BOOTSTRAP_TOKEN: p0-e2e-only-bootstrap-token
           E2E_BASE_URL: http://127.0.0.1:5173
         run: node e2e/auth-journey.mjs
+
+      - name: Run real-browser session interruption journey
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://127.0.0.1:5173
+        run: node e2e/session-interruption-journey.mjs
