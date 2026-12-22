@@ -8,10 +8,20 @@ const browser = await chromium.launch({ headless: true })
 let context = await browser.newContext()
 let page = await context.newPage()
 
+let csrfToken
 async function api(path, method = 'GET', body) {
+  const headers = body ? { 'content-type': 'application/json' } : {}
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    if (!csrfToken) {
+      const csrfResponse = await page.request.get(`${baseUrl}/api/auth/csrf`)
+      assert.ok(csrfResponse.ok(), `CSRF bootstrap failed: ${csrfResponse.status()}`)
+      csrfToken = (await csrfResponse.json()).token
+    }
+    headers['X-CSRF-TOKEN'] = csrfToken
+  }
   const response = await page.request.fetch(`${baseUrl}${path}`, {
     method,
-    headers: body ? { 'content-type': 'application/json' } : {},
+    headers,
     data: body ? JSON.stringify(body) : undefined
   })
   const raw = await response.text()
