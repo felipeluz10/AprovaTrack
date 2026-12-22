@@ -55,8 +55,11 @@ try {
   await api('/api/profile/availability/windows', 'POST', {
     dayOfWeek: 1, startTime: '08:00', endTime: '12:00', preference: 'PREFERRED'
   })
+  const content = await api('/api/library/contents', 'POST', {
+    name: 'CT11 - conteúdo de teste', description: 'Conteúdo mínimo para gerar atividade no teste de interrupção'
+  })
   await api('/api/study-goals', 'POST', {
-    title: 'CT11 - sessão interrompida', type: 'TIME', periodType: 'WEEKLY',
+    contentId: content.id, title: 'CT11 - sessão interrompida', type: 'TIME', periodType: 'WEEKLY',
     startDate: weekStart, endDate: iso(sunday), targetValue: 60, unit: 'MINUTES'
   })
   const plan = await api('/api/study-plans/generate', 'POST', { weekStart })
