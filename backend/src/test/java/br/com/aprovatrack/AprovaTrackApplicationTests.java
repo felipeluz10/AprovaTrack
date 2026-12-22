@@ -430,11 +430,11 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
         mvc.perform(post("/api/study-goals/"+studyGoalId+"/progress").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
-                        {"measuredValue":120,"note":"Estudo de teoria"}
+                        {"measuredValue":120,"note":"Estudo de teoria","measuredAt":"2026-12-20T12:00:00Z"}
                         """)).andExpect(status().isCreated());
         mvc.perform(post("/api/study-goals/"+studyGoalId+"/progress").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
-                        {"measuredValue":90,"note":"Resolução de questões"}
+                        {"measuredValue":90,"note":"Resolução de questões","measuredAt":"2026-12-20T13:00:00Z"}
                         """)).andExpect(status().isCreated());
         mvc.perform(get("/api/study-goals/"+studyGoalId).session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.currentProgress").value(210))
@@ -539,6 +539,14 @@ class AprovaTrackApplicationTests {
         String activitiesJson=activitiesResult.getResponse().getContentAsString();
         int activityIdStart=activitiesJson.indexOf("id")+5;
         String activityId=activitiesJson.substring(activityIdStart,activitiesJson.indexOf(",",activityIdStart)-1);
+        var activityIdMatcher=java.util.regex.Pattern.compile("\\\"id\\\":\\\"([^\\\"]+)\\\"").matcher(activitiesJson);
+        assertThat(activityIdMatcher.find()).isTrue();
+        String firstActivityId=activityIdMatcher.group(1);
+        assertThat(activityIdMatcher.find()).isTrue();
+        String secondActivityId=activityIdMatcher.group(1);
+        mvc.perform(put("/api/activities/"+secondActivityId+"/status").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"PARTIAL\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PARTIAL"));
         mvc.perform(post("/api/study-plans/"+firstPlanId+"/activities").with(csrf()).session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
         MvcResult sessionResult=mvc.perform(post("/api/activities/"+activityId+"/sessions").with(csrf()).session(session))
@@ -670,7 +678,7 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].questionCount").value(15))
                 .andExpect(jsonPath("$[0].accuracy").value(80.0)).andExpect(jsonPath("$[0].assessmentCount").value(1));
 
-        mvc.perform(get("/api/dashboard/overview").param("from","2026-12-14").param("to","2026-12-20")
+        mvc.perform(get("/api/dashboard/overview").param("from","2026-12-14").param("to","2026-12-22")
                 .session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.plannedMinutes").value(100))
                 .andExpect(jsonPath("$.activityCount").value(2)).andExpect(jsonPath("$.questionCount").value(15))
@@ -730,6 +738,18 @@ class AprovaTrackApplicationTests {
         mvc.perform(get("/api/activities").session(session).param("status","IN_PROGRESS"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
 
+        // Retire the recovered stale session after asserting its preserved time and state.
+        mvc.perform(post("/api/study-sessions/"+interruptedSessionId+"/finish").with(csrf()).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"));
+        // Close the deliberately paused session before changing the activity status.
+        mvc.perform(post("/api/study-sessions/"+manualPauseSessionId+"/resume").with(csrf()).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("RUNNING"));
+        mvc.perform(post("/api/study-sessions/"+manualPauseSessionId+"/finish").with(csrf()).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"));
+
+        mvc.perform(put("/api/activities/"+firstActivityId+"/status").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"COMPLETED\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"));
         MvcResult secondPlanResult=mvc.perform(post("/api/study-plans/generate").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"weekStart":"2026-12-14"}
@@ -741,6 +761,13 @@ class AprovaTrackApplicationTests {
                 .andExpect(jsonPath("$.items.length()").value(2))
                 .andExpect(jsonPath("$.items[0].contentTitle").value("Normalização"));
         String secondPlanJson=secondPlanResult.getResponse().getContentAsString();
+        // A new DRAFT is only a proposal: existing progress must remain untouched.
+        mvc.perform(get("/api/activities").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        mvc.perform(get("/api/activities/"+firstActivityId).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"));
+        mvc.perform(get("/api/activities/"+secondActivityId).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PARTIAL"));
         assertThat(secondPlanJson).contains("\"generationReason\":\"REPLAN\"");
         assertThat(secondPlanJson).contains("\"previousPlanId\":\""+firstPlanId+"\"");
         mvc.perform(get("/api/study-plans").param("weekStart","2026-12-14").session(session))
@@ -772,6 +799,16 @@ class AprovaTrackApplicationTests {
         MvcResult reviewActivities=mvc.perform(post("/api/study-plans/"+fourthPlanId+"/activities").with(csrf()).session(session))
                 .andExpect(status().isOk()).andReturn();
         assertThat(reviewActivities.getResponse().getContentAsString()).contains(secondReviewId);
+        // Replanning and materializing must reuse the existing logical activities,
+        // preserving their identifiers and progress instead of creating duplicates.
+        mvc.perform(get("/api/activities").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3));
+        mvc.perform(get("/api/activities/"+firstActivityId).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.planId").value(fourthPlanId));
+        mvc.perform(get("/api/activities/"+secondActivityId).session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PARTIAL"))
+                .andExpect(jsonPath("$.planId").value(fourthPlanId));
         MvcResult repeatedActivities=mvc.perform(post("/api/study-plans/"+fourthPlanId+"/activities").with(csrf()).session(session))
                 .andExpect(status().isOk()).andReturn();
         assertThat(repeatedActivities.getResponse().getContentAsString()).contains(secondReviewId);

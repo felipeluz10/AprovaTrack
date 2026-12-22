@@ -28,6 +28,57 @@ public class StudyActivityService {
             rs->rs.next()?rs.getString(1):null,owner,planId);
         if(status==null)throw notFound("Study plan not found");
         if(!status.equals("APPROVED"))throw conflict("Only approved plans can create activities");
+        // Reconcile a replan against the prior activities by their logical learning target.
+        // Keep the activity id, status, sessions and learning evidence; only move its plan linkage
+        // and scheduling fields to the newly approved item.
+        jdbc.update("""
+            WITH items AS (
+              SELECT i.*,
+                CASE WHEN i.review_id IS NOT NULL THEN 'R:'||i.review_id::text
+                     WHEN i.content_id IS NOT NULL THEN 'C:'||i.content_id::text||':'||i.activity_kind
+                     WHEN i.goal_id IS NOT NULL THEN 'G:'||i.goal_id::text||':'||i.activity_kind
+                END AS match_key,
+                row_number() OVER (
+                  PARTITION BY CASE WHEN i.review_id IS NOT NULL THEN 'R:'||i.review_id::text
+                                    WHEN i.content_id IS NOT NULL THEN 'C:'||i.content_id::text||':'||i.activity_kind
+                                    WHEN i.goal_id IS NOT NULL THEN 'G:'||i.goal_id::text||':'||i.activity_kind END
+                  ORDER BY i.sequence_order,i.id
+                ) AS match_order
+              FROM app.study_plan_item i
+              JOIN app.study_plan p ON p.id=i.plan_id AND p.owner_id=i.owner_id
+              WHERE i.owner_id=? AND i.plan_id=? AND p.generation_reason='REPLAN'
+            ), activities AS (
+              SELECT a.*,
+                CASE WHEN a.review_id IS NOT NULL THEN 'R:'||a.review_id::text
+                     WHEN a.content_id IS NOT NULL THEN 'C:'||a.content_id::text||':'||a.activity_kind
+                     WHEN a.goal_id IS NOT NULL THEN 'G:'||a.goal_id::text||':'||a.activity_kind
+                END AS match_key,
+                row_number() OVER (
+                  PARTITION BY CASE WHEN a.review_id IS NOT NULL THEN 'R:'||a.review_id::text
+                                    WHEN a.content_id IS NOT NULL THEN 'C:'||a.content_id::text||':'||a.activity_kind
+                                    WHEN a.goal_id IS NOT NULL THEN 'G:'||a.goal_id::text||':'||a.activity_kind END
+                  ORDER BY CASE a.status WHEN 'COMPLETED' THEN 0 WHEN 'PARTIAL' THEN 1
+                                         WHEN 'IN_PROGRESS' THEN 2 ELSE 3 END,
+                           a.created_at,a.id
+                ) AS match_order
+              FROM app.study_activity a
+              WHERE a.owner_id=? AND a.plan_id<>?
+                AND a.status<>'CANCELED'
+            ), matches AS (
+              SELECT i.id AS item_id,a.id AS activity_id
+              FROM items i
+              JOIN activities a ON a.match_key=i.match_key AND a.match_order=i.match_order
+              WHERE i.match_key IS NOT NULL
+            )
+            UPDATE app.study_activity a SET
+              plan_item_id=i.id,plan_id=i.plan_id,goal_id=i.goal_id,contest_id=i.contest_id,
+              content_id=i.content_id,review_id=i.review_id,
+              title=COALESCE(i.content_title_snapshot,i.goal_title_snapshot,'Estudo'),
+              activity_kind=i.activity_kind,planned_date=i.planned_date,
+              planned_minutes=i.planned_minutes,updated_at=now()
+            FROM matches m JOIN app.study_plan_item i ON i.id=m.item_id
+            WHERE a.id=m.activity_id AND a.owner_id=i.owner_id
+            """,owner,planId,owner,planId);
         jdbc.update("""
             INSERT INTO app.study_activity(id,owner_id,plan_item_id,plan_id,goal_id,contest_id,content_id,review_id,title,
               activity_kind,planned_date,planned_minutes,status)
