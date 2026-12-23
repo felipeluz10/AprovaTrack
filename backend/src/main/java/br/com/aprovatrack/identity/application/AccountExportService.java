@@ -34,7 +34,12 @@ public class AccountExportService {
         "activity_question_result",
         "activity_self_assessment",
         "study_review",
-        "study_review_attempt"
+        "study_review_attempt",
+        "flashcard_deck",
+        "flashcard",
+        "flashcard_deck_card",
+        "flashcard_content",
+        "flashcard_attempt"
     );
 
     private final JdbcTemplate jdbc;
