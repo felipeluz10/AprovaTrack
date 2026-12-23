@@ -103,7 +103,7 @@ jobs:
           INSERT INTO public.backup_probe VALUES (3, 'before-encrypted-restore');
           SQL
 
-          printf 'RESTAURAR-%s\\n' "$POSTGRES_DB" | AGE_IDENTITY_FILE=/tmp/aprovatack-age-identity.txt bash infrastructure/restore.sh "$ENCRYPTED_BACKUP"
+          printf 'RESTAURAR-%s\n' "$POSTGRES_DB" | AGE_IDENTITY_FILE=/tmp/aprovatack-age-identity.txt bash infrastructure/restore.sh "$ENCRYPTED_BACKUP"
           RESTORED_ENCRYPTED="$(docker compose -f "$COMPOSE_FILE" exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT id || ':' || value FROM public.backup_probe")"
           test "$RESTORED_ENCRYPTED" = "1:before-backup"
       - name: Stop isolated PostgreSQL
