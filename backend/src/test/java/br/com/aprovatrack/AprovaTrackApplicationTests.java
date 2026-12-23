@@ -13,6 +13,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -97,6 +98,31 @@ class AprovaTrackApplicationTests {
         var session = (org.springframework.mock.web.MockHttpSession) loginResult.getRequest().getSession(false);
         assertThat(session).isNotNull();
         mvc.perform(get("/api/auth/me").session(session)).andExpect(status().isOk());
+
+        // PostgreSQL integration check: export for A must never contain B's records.
+        UUID ownerA = jdbcTemplate.queryForObject(
+                "SELECT id FROM app.user_account WHERE email = ?", UUID.class, "study.user@example.com");
+        UUID ownerB = UUID.randomUUID();
+        var now = java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC);
+        jdbcTemplate.update("""
+                INSERT INTO app.user_account (id,email,display_name,password_hash,enabled,created_at,updated_at)
+                VALUES (?,?,?,?,TRUE,?,?)
+                """, ownerB, "other.user@example.com", "Other User", "{bcrypt}not-a-login-password", now, now);
+        jdbcTemplate.update("""
+                INSERT INTO app.professional_goal
+                (id,owner_id,title,priority,status,is_primary,created_at,updated_at)
+                VALUES (?,?,?,3,'ACTIVE',FALSE,?,?)
+                """, UUID.randomUUID(), ownerA, "Meta privada do usuário A", now, now);
+        jdbcTemplate.update("""
+                INSERT INTO app.professional_goal
+                (id,owner_id,title,priority,status,is_primary,created_at,updated_at)
+                VALUES (?,?,?,3,'ACTIVE',FALSE,?,?)
+                """, UUID.randomUUID(), ownerB, "Meta privada do usuário B", now, now);
+        mvc.perform(get("/api/account/export").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.schemaVersion").value(1))
+                .andExpect(jsonPath("$.data.professional_goal.length()").value(1))
+                .andExpect(jsonPath("$.data.professional_goal[0].title").value("Meta privada do usuário A"));
 
         MvcResult categoryResult = mvc.perform(post("/api/library/categories").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
