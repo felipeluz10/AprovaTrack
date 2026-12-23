@@ -411,7 +411,7 @@ class AprovaTrackApplicationTests {
         MvcResult studyGoalResult=mvc.perform(post("/api/study-goals").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"contestId":"%s","contentId":"%s","title":"Carga semanal de estudos","type":"TIME",
-                         "periodType":"WEEKLY","startDate":"2026-12-14","endDate":"2026-12-20",
+                         "periodType":"WEEKLY","startDate":"2026-12-14","endDate":"2026-12-27",
                          "targetValue":600,"unit":"MINUTES"}
                         """.formatted(contestId,child))).andExpect(status().isCreated()).andReturn();
         String studyGoalJson=studyGoalResult.getResponse().getContentAsString();
