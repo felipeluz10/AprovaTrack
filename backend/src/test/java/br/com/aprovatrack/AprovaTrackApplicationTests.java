@@ -118,11 +118,46 @@ class AprovaTrackApplicationTests {
                 (id,owner_id,title,priority,status,is_primary,created_at,updated_at)
                 VALUES (?,?,?,3,'ACTIVE',FALSE,?,?)
                 """, UUID.randomUUID(), ownerB, "Meta privada do usuário B", now, now);
+        jdbcTemplate.update("""
+                INSERT INTO app.category (id,owner_id,name,created_at,updated_at)
+                VALUES (?,?,?, ?, ?)
+                """, UUID.randomUUID(), ownerA, "Categoria privada A", now, now);
+        jdbcTemplate.update("""
+                INSERT INTO app.category (id,owner_id,name,created_at,updated_at)
+                VALUES (?,?,?, ?, ?)
+                """, UUID.randomUUID(), ownerB, "Categoria privada B", now, now);
+        jdbcTemplate.update("""
+                INSERT INTO app.discipline (id,owner_id,name,created_at,updated_at)
+                VALUES (?,?,?, ?, ?)
+                """, UUID.randomUUID(), ownerA, "Disciplina privada A", now, now);
+        jdbcTemplate.update("""
+                INSERT INTO app.discipline (id,owner_id,name,created_at,updated_at)
+                VALUES (?,?,?, ?, ?)
+                """, UUID.randomUUID(), ownerB, "Disciplina privada B", now, now);
+        jdbcTemplate.update("""
+                INSERT INTO app.category_discipline (user_id,category_id,discipline_id)
+                SELECT ?, c.id, d.id FROM app.category c CROSS JOIN app.discipline d
+                WHERE c.owner_id=? AND c.name='Categoria privada A'
+                  AND d.owner_id=? AND d.name='Disciplina privada A'
+                """, ownerA, ownerA, ownerA);
+        jdbcTemplate.update("""
+                INSERT INTO app.category_discipline (user_id,category_id,discipline_id)
+                SELECT ?, c.id, d.id FROM app.category c CROSS JOIN app.discipline d
+                WHERE c.owner_id=? AND c.name='Categoria privada B'
+                  AND d.owner_id=? AND d.name='Disciplina privada B'
+                """, ownerB, ownerB, ownerB);
         mvc.perform(get("/api/account/export").session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.schemaVersion").value(1))
                 .andExpect(jsonPath("$.data.professional_goal.length()").value(1))
                 .andExpect(jsonPath("$.data.professional_goal[0].title").value("Meta privada do usuário A"));
+        mvc.perform(get("/api/account/export").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.category.length()").value(1))
+                .andExpect(jsonPath("$.data.category[0].name").value("Categoria privada A"))
+                .andExpect(jsonPath("$.data.discipline.length()").value(1))
+                .andExpect(jsonPath("$.data.category_discipline.length()").value(1))
+                .andExpect(jsonPath("$.data.category_discipline[0].user_id").value(ownerA.toString()));
 
         MvcResult categoryResult = mvc.perform(post("/api/library/categories").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
