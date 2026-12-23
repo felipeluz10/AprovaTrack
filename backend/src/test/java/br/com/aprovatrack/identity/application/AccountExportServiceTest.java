@@ -27,7 +27,8 @@ class AccountExportServiceTest {
         Map<String, Object> data = (Map<String, Object>) export.get("data");
         assertThat(data).containsKeys("study_goal", "study_activity", "study_session",
             "study_session_segment", "activity_question_result", "activity_self_assessment",
-            "study_review", "study_review_attempt", "study_availability_setting");
+            "study_review", "study_review_attempt", "study_availability_setting",
+            "flashcard_deck", "flashcard", "flashcard_deck_card", "flashcard_content", "flashcard_attempt");
         assertThat(data).doesNotContainKeys("user_account", "auth_session", "password_hash", "csrf_token");
         verify(jdbc, atLeastOnce()).queryForList(contains("WHERE owner_id = ? ORDER BY 1"), eq(owner));
         verify(jdbc, times(data.size())).queryForList(any(String.class), eq(owner));
