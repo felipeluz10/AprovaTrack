@@ -22,5 +22,24 @@ docker compose -f "$COMPOSE_FILE" exec -T postgres pg_dump -U "$POSTGRES_USER" -
 [[ -s "$TMP" ]] || fail "arquivo de backup vazio."
 docker compose -f "$COMPOSE_FILE" exec -T postgres pg_restore --list < "$TMP" >/dev/null || fail "validação pg_restore --list falhou."
 mv "$TMP" "$FINAL"; sha256sum "$FINAL" > "$FINAL.sha256"; chmod 600 "$FINAL" "$FINAL.sha256"
+PUBLISHED="$FINAL"
+if [[ -n "${BACKUP_AGE_RECIPIENT:-}" ]]; then
+  command -v age >/dev/null 2>&1 || fail "BACKUP_AGE_RECIPIENT definido, mas age não está instalado."
+  ENCRYPTED="$FINAL.age"
+  age -r "$BACKUP_AGE_RECIPIENT" -o "$ENCRYPTED" "$FINAL" || fail "criptografia age falhou."
+  [[ -s "$ENCRYPTED" ]] || fail "arquivo criptografado vazio."
+  rm -f "$FINAL" "$FINAL.sha256"
+  PUBLISHED="$ENCRYPTED"
+  log "Backup criptografado com age."
+fi
+sha256sum "$PUBLISHED" > "$PUBLISHED.sha256"
+chmod 600 "$PUBLISHED" "$PUBLISHED.sha256"
+if [[ -n "${BACKUP_REMOTE:-}" ]]; then
+  [[ -n "${BACKUP_AGE_RECIPIENT:-}" ]] || fail "BACKUP_REMOTE exige BACKUP_AGE_RECIPIENT para impedir envio de backup sem criptografia."
+  command -v rclone >/dev/null 2>&1 || fail "BACKUP_REMOTE definido, mas rclone não está instalado."
+  rclone copyto "$PUBLISHED" "${BACKUP_REMOTE%/}/$(basename "$PUBLISHED")" || fail "envio do backup remoto falhou."
+  rclone copyto "$PUBLISHED.sha256" "${BACKUP_REMOTE%/}/$(basename "$PUBLISHED").sha256" || fail "envio do checksum remoto falhou."
+  log "Backup criptografado copiado para o destino remoto configurado."
+fi
 find "$BACKUP_DIR" -maxdepth 1 -type f -name 'aprovatrack-*.dump*' -mtime "+$RETENTION_DAYS" -delete
-log "Backup concluído e validado: $FINAL"
+log "Backup concluído e validado: $PUBLISHED"

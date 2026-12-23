@@ -84,6 +84,28 @@ jobs:
 
           RESTORED="$(docker compose -f "$COMPOSE_FILE" exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT id || ':' || value FROM public.backup_probe")"
           test "$RESTORED" = "1:before-backup"
+
+          # Exercise client-side encryption and a real encrypted restore.
+          sudo apt-get update
+          sudo apt-get install --yes age
+          age-keygen -o /tmp/aprovatack-age-identity.txt 2>/tmp/aprovatack-age-keygen.log
+          AGE_RECIPIENT="$(age-keygen -y /tmp/aprovatack-age-identity.txt)"
+          BACKUP_AGE_RECIPIENT="$AGE_RECIPIENT" bash infrastructure/backup.sh
+          ENCRYPTED_BACKUP="$(find "$BACKUP_DIR" -maxdepth 1 -type f -name 'aprovatrack-*.dump.age' -print -quit)"
+          test -n "$ENCRYPTED_BACKUP"
+          test -s "$ENCRYPTED_BACKUP"
+          test -s "$ENCRYPTED_BACKUP.sha256"
+          (cd "$BACKUP_DIR" && sha256sum --check "$(basename "$ENCRYPTED_BACKUP").sha256")
+          test ! -e "${ENCRYPTED_BACKUP%.age}"
+
+          docker compose -f "$COMPOSE_FILE" exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 <<'SQL'
+          TRUNCATE public.backup_probe;
+          INSERT INTO public.backup_probe VALUES (3, 'before-encrypted-restore');
+          SQL
+
+          printf 'RESTAURAR-%s\n' "$POSTGRES_DB" | AGE_IDENTITY_FILE=/tmp/aprovatack-age-identity.txt bash infrastructure/restore.sh "$ENCRYPTED_BACKUP"
+          RESTORED_ENCRYPTED="$(docker compose -f "$COMPOSE_FILE" exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT id || ':' || value FROM public.backup_probe")"
+          test "$RESTORED_ENCRYPTED" = "1:before-backup"
       - name: Stop isolated PostgreSQL
         if: always()
         run: docker compose -f /tmp/aprovatrack-compose.yaml down -v
