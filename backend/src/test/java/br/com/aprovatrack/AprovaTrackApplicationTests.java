@@ -411,7 +411,7 @@ class AprovaTrackApplicationTests {
         MvcResult studyGoalResult=mvc.perform(post("/api/study-goals").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"contestId":"%s","contentId":"%s","title":"Carga semanal de estudos","type":"TIME",
-                         "periodType":"WEEKLY","startDate":"2026-12-14","endDate":"2026-12-27",
+                         "periodType":"WEEKLY","startDate":"2026-12-14","endDate":"2026-12-20",
                          "targetValue":600,"unit":"MINUTES"}
                         """.formatted(contestId,child))).andExpect(status().isCreated()).andReturn();
         String studyGoalJson=studyGoalResult.getResponse().getContentAsString();
@@ -430,11 +430,11 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
         mvc.perform(post("/api/study-goals/"+studyGoalId+"/progress").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
-                        {"measuredValue":120,"note":"Estudo de teoria"}
+                        {"measuredValue":120,"note":"Estudo de teoria","measuredAt":"2026-12-18T12:00:00Z"}
                         """)).andExpect(status().isCreated());
         mvc.perform(post("/api/study-goals/"+studyGoalId+"/progress").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
-                        {"measuredValue":90,"note":"Resolução de questões"}
+                        {"measuredValue":90,"note":"Resolução de questões","measuredAt":"2026-12-19T12:00:00Z"}
                         """)).andExpect(status().isCreated());
         mvc.perform(get("/api/study-goals/"+studyGoalId).session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.currentProgress").value(210))
