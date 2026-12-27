@@ -1,4 +1,4 @@
-package br.com.aprovatack.identity.application;
+package br.com.aprovatrack.identity.application;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
