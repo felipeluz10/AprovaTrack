@@ -35,6 +35,12 @@ try {
   await page.getByRole('button', { name: 'Sair' }).click()
   await page.getByRole('button', { name: 'Entrar na plataforma' }).waitFor()
   await page.getByLabel('E-mail').fill('e2e@aprovatrack.test')
+  await page.getByLabel('Senha').fill('senha-incorreta-de-proposito')
+  await page.getByRole('button', { name: 'Entrar na plataforma' }).click()
+  await page.getByRole('alert').waitFor()
+  assert.equal(await page.getByRole('heading', { name: 'Estude com estratégia.' }).count(), 1)
+  assert.equal(await page.getByRole('button', { name: 'Entrar na plataforma' }).count(), 1)
+
   await page.getByLabel('Senha').fill('SenhaE2E-Segura-2026!')
   await page.getByRole('button', { name: 'Entrar na plataforma' }).click()
   await page.getByRole('heading', { name: 'Seu ritmo de estudos' }).waitFor()
