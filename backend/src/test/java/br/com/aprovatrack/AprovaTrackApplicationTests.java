@@ -548,6 +548,10 @@ class AprovaTrackApplicationTests {
         String sessionId=sessionJson.substring(sessionIdStart,sessionJson.indexOf(",",sessionIdStart)-1);
         mvc.perform(get("/api/activities/"+activityId).session(secondSession))
                 .andExpect(status().isNotFound());
+        mvc.perform(get("/api/activities/"+activityId+"/current-session").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/study-sessions/"+sessionId).session(secondSession))
+                .andExpect(status().isNotFound());
         mvc.perform(post("/api/study-sessions/"+sessionId+"/heartbeat").with(csrf()).session(secondSession))
                 .andExpect(status().isNotFound());
         mvc.perform(post("/api/study-sessions/"+sessionId+"/pause").with(csrf()).session(secondSession))
@@ -669,6 +673,10 @@ class AprovaTrackApplicationTests {
         mvc.perform(get("/api/learning-performance").param("contentId",child).session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].questionCount").value(15))
                 .andExpect(jsonPath("$[0].accuracy").value(80.0)).andExpect(jsonPath("$[0].assessmentCount").value(1));
+        mvc.perform(get("/api/activities/"+activityId+"/learning-evidence").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/learning-performance").param("contentId",child).session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
 
         mvc.perform(get("/api/dashboard/overview").param("from","2026-12-14").param("to","2026-12-28")
                 .session(session))
@@ -716,6 +724,12 @@ class AprovaTrackApplicationTests {
                 .andExpect(jsonPath("$.status").value("PENDING")).andReturn();
         String reviewJson=reviewResult.getResponse().getContentAsString();
         String reviewId=reviewJson.substring(reviewJson.indexOf("id")+5,reviewJson.indexOf(",")-1);
+        mvc.perform(get("/api/reviews/"+reviewId).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/reviews/"+reviewId+"/attempts").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/reviews/"+reviewId+"/cancel").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
         mvc.perform(post("/api/reviews/"+reviewId+"/complete").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"performance":5,"difficulty":2,"confidence":4,"questionCount":10,
