@@ -16,7 +16,7 @@ Na raiz do repositório:
 
 O script cria backups/aprovatrack-<UTC timestamp>.dump, valida com pg_restore --list, gera checksum SHA-256, restringe permissões, mantém 14 dias por padrão e registra execução em backups/backup.log.
 
-Ajustes: BACKUP_DIR, BACKUP_LOG, RETENTION_DAYS, COMPOSE_FILE e ENV_FILE. O diretório deve ficar fora do Git, em disco protegido e, para recuperação de desastre, ser copiado para armazenamento independente.
+Ajustes: BACKUP_DIR, BACKUP_LOG, RETENTION_DAYS, COMPOSE_FILE e ENV_FILE. O diretório deve ficar fora do Git e em disco protegido. Para cópia externa, configure age e rclone conforme a seção de proteção e cópia remota.
 
 ## Agendamento diário (Linux)
 
@@ -34,6 +34,17 @@ A restauração substitui objetos existentes no banco e é destrutiva. Faça pri
     bash infrastructure/restore.sh backups/aprovatrack-AAAAMMDDTHHMMSSZ.dump
 
 O script verifica checksum quando disponível, valida o formato e exige digitação explícita de RESTAURAR-aprovatrack (ou o nome definido em POSTGRES_DB). Depois, reinicie a aplicação e valide login, biblioteca, concursos e planejamento.
+
+## Proteção criptográfica e cópia remota
+
+O script suporta criptografia no cliente com age e cópia para um destino configurado no rclone. Instale ambos no host e configure no .env (ou no ambiente do agendador):
+
+    BACKUP_AGE_RECIPIENT=age1...
+    BACKUP_REMOTE=remote:aprovatrack/backups
+
+BACKUP_AGE_RECIPIENT é a chave pública age; o arquivo local publicado passa a ser .dump.age e o dump sem criptografia é removido após a criptografia. Se BACKUP_REMOTE estiver definido sem destinatário age, o script aborta para não enviar dados em claro. Configure previamente o remote do rclone com credenciais de menor privilégio. O arquivo criptografado e seu checksum SHA-256 são enviados separadamente.
+
+Para restaurar, disponibilize a chave privada correspondente em arquivo protegido, defina AGE_IDENTITY_FILE=/caminho/seguro/identity.txt e execute bash infrastructure/restore.sh backups/arquivo.dump.age. Proteja a chave privada fora do repositório e mantenha cópia de recuperação independente. A criptografia do backup não substitui controle de acesso, retenção, monitoramento nem testes de restauração.
 
 ## Política operacional mínima
 
