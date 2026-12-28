@@ -182,7 +182,7 @@ class AprovaTrackApplicationTests {
             jdbcTemplate.update("""
                     INSERT INTO app.availability_window
                     (id,owner_id,day_of_week,start_time,end_time,preference,created_at)
-                    VALUES (?,?,7,TIME '08:00',TIME '10:00','PREFERRED',?)
+                    VALUES (?,?,2,TIME '08:00',TIME '10:00','PREFERRED',?)
                     """, UUID.randomUUID(), owner, now);
             jdbcTemplate.update("""
                     INSERT INTO app.availability_rest_day (owner_id,day_of_week,created_at)
@@ -233,6 +233,9 @@ class AprovaTrackApplicationTests {
                 .andExpect(jsonPath("$.data.study_goal[0].title").value("Meta de estudo A"))
                 .andExpect(jsonPath("$.data.study_goal_progress.length()").value(1))
                 .andExpect(jsonPath("$.data.study_goal_progress[0].note").value("Progresso A"));
+
+        // Remove the export-only fixture before the later planning-generation assertions.
+        jdbcTemplate.update("DELETE FROM app.availability_window WHERE owner_id=? AND day_of_week=2", ownerA);
 
         MvcResult categoryResult = mvc.perform(post("/api/library/categories").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
