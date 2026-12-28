@@ -71,6 +71,17 @@ class AuthenticationSessionExpiryTests {
                         .build(), HttpResponse.BodyHandlers.ofString());
         assertThat(bootstrapResponse.statusCode()).isEqualTo(201);
 
+        // Bootstrap creates the initial account but deliberately does not authenticate it.
+        HttpResponse<String> loginResponse = http.send(
+                HttpRequest.newBuilder(URI.create(base + "/api/auth/login"))
+                        .header("Content-Type", "application/json")
+                        .header("X-CSRF-TOKEN", csrf)
+                        .POST(HttpRequest.BodyPublishers.ofString("""
+                                {"email":"expiry@example.test","password":"Strong-Test-Password-2026!"}
+                                """))
+                        .build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(loginResponse.statusCode()).isEqualTo(200);
+
         HttpResponse<String> authenticated = http.send(
                 HttpRequest.newBuilder(URI.create(base + "/api/auth/me")).GET().build(),
                 HttpResponse.BodyHandlers.ofString());
