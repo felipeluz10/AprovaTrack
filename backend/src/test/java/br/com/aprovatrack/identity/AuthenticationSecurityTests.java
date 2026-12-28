@@ -89,7 +89,7 @@ class AuthenticationSecurityTests {
                                 {"token":"wrong-bootstrap-token","email":"owner@example.test",
                                  "displayName":"Owner","password":"Strong-Test-Password-2026!"}
                                 """))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
 
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM app.user_account", Integer.class))
                 .isZero();
