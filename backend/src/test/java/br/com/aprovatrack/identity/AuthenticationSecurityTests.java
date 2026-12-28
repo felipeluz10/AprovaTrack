@@ -1,7 +1,5 @@
 package br.com.aprovatrack.identity;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -30,8 +28,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = "app.security.bootstrap-token=ct01-test-bootstrap-secret")
 @AutoConfigureMockMvc
 class AuthenticationSecurityTests {
-    private static final String PASSWORD = "Strong-Test-Password-2026!";
-
     @Container
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18")
             .withDatabaseName("aprovatrack_auth_test")
@@ -40,13 +36,21 @@ class AuthenticationSecurityTests {
 
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
-    @Autowired ObjectMapper objectMapper;
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
+    }
+
+    private String csrfTokenFrom(MvcResult result) throws Exception {
+        String body = result.getResponse().getContentAsString();
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile("\\\"token\\\"\\s*:\\s*\\\"([^\\\"]+)\\\"")
+                .matcher(body);
+        assertThat(matcher.find()).as("CSRF response contains a token").isTrue();
+        return matcher.group(1);
     }
 
     @Test
@@ -66,8 +70,7 @@ class AuthenticationSecurityTests {
                 .andReturn();
         MockHttpSession session = (MockHttpSession) csrfResult.getRequest().getSession(false);
         assertThat(session).isNotNull();
-        String csrfToken = objectMapper.readTree(csrfResult.getResponse().getContentAsString())
-                .get("token").asText();
+        String csrfToken = csrfTokenFrom(csrfResult);
 
         mvc.perform(post("/api/auth/login")
                         .session(session)
