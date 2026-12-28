@@ -542,7 +542,7 @@ class AprovaTrackApplicationTests {
                         {"date":"2026-12-26","type":"ADDITIONAL","startTime":"10:00:00","endTime":"12:00:00"}
                         """)).andExpect(status().isCreated());
         mvc.perform(get("/api/profile/availability/exceptions").session(session))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3));
 
         MvcResult studyGoalResult=mvc.perform(post("/api/study-goals").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
