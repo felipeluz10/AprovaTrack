@@ -102,8 +102,7 @@ class AuthenticationSecurityTests {
                 .andReturn();
         MockHttpSession session = (MockHttpSession) csrfResult.getRequest().getSession(false);
         assertThat(session).isNotNull();
-        String csrfToken = objectMapper.readTree(csrfResult.getResponse().getContentAsString())
-                .get("token").asText();
+        String csrfToken = csrfTokenFrom(csrfResult);
 
         mvc.perform(post("/api/auth/bootstrap")
                         .session(session)
