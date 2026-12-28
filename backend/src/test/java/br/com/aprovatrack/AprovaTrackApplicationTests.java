@@ -182,7 +182,7 @@ class AprovaTrackApplicationTests {
             jdbcTemplate.update("""
                     INSERT INTO app.availability_window
                     (id,owner_id,day_of_week,start_time,end_time,preference,created_at)
-                    VALUES (?,?,2,TIME '08:00',TIME '10:00','PREFERRED',?)
+                    VALUES (?,?,7,TIME '08:00',TIME '10:00','PREFERRED',?)
                     """, UUID.randomUUID(), owner, now);
             jdbcTemplate.update("""
                     INSERT INTO app.availability_rest_day (owner_id,day_of_week,created_at)
