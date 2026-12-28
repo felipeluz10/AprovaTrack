@@ -146,6 +146,64 @@ class AprovaTrackApplicationTests {
                 WHERE c.owner_id=? AND c.name='Categoria privada B'
                   AND d.owner_id=? AND d.name='Disciplina privada B'
                 """, ownerB, ownerB, ownerB);
+
+        // Extend the export isolation check to contest/notice version trees,
+        // availability configuration and study-goal progress history.
+        for (UUID owner : List.of(ownerA, ownerB)) {
+            String suffix = owner.equals(ownerA) ? "A" : "B";
+            UUID contestId = UUID.randomUUID();
+            UUID noticeId = UUID.randomUUID();
+            UUID versionId = UUID.randomUUID();
+            UUID noticeItemId = UUID.randomUUID();
+            UUID studyGoalId = UUID.randomUUID();
+            jdbcTemplate.update("""
+                    INSERT INTO app.contest (id,owner_id,name,created_at,updated_at)
+                    VALUES (?,?,?,?,?)
+                    """, contestId, owner, "Concurso privado " + suffix, now, now);
+            jdbcTemplate.update("""
+                    INSERT INTO app.notice (id,owner_id,contest_id,title,created_at,updated_at)
+                    VALUES (?,?,?,?,?,?)
+                    """, noticeId, owner, contestId, "Edital privado " + suffix, now, now);
+            jdbcTemplate.update("""
+                    INSERT INTO app.notice_version
+                    (id,owner_id,notice_id,version_number,version_label,status,created_at)
+                    VALUES (?,?,?,1,?,'PUBLISHED',?)
+                    """, versionId, owner, noticeId, "Versão inicial " + suffix, now);
+            jdbcTemplate.update("""
+                    INSERT INTO app.notice_item
+                    (id,owner_id,version_id,original_text,created_at,updated_at)
+                    VALUES (?,?,?,?,?,?)
+                    """, noticeItemId, owner, versionId, "Item do edital " + suffix, now, now);
+            jdbcTemplate.update("""
+                    INSERT INTO app.study_availability_setting (owner_id,updated_at)
+                    VALUES (?,?)
+                    """, owner, now);
+            jdbcTemplate.update("""
+                    INSERT INTO app.availability_window
+                    (id,owner_id,day_of_week,start_time,end_time,preference,created_at)
+                    VALUES (?,?,1,TIME '08:00',TIME '10:00','PREFERRED',?)
+                    """, UUID.randomUUID(), owner, now);
+            jdbcTemplate.update("""
+                    INSERT INTO app.availability_rest_day (owner_id,day_of_week,created_at)
+                    VALUES (?,7,?)
+                    """, owner, now);
+            jdbcTemplate.update("""
+                    INSERT INTO app.availability_exception
+                    (id,owner_id,exception_date,exception_type,note,created_at)
+                    VALUES (?,?,CURRENT_DATE,'UNAVAILABLE',?,?)
+                    """, UUID.randomUUID(), owner, "Exceção " + suffix, now);
+            jdbcTemplate.update("""
+                    INSERT INTO app.study_goal
+                    (id,owner_id,title,goal_type,period_type,start_date,end_date,target_value,unit,created_at,updated_at)
+                    VALUES (?,?,?,'TIME','WEEKLY',CURRENT_DATE,CURRENT_DATE + 6,120,'MINUTES',?,?)
+                    """, studyGoalId, owner, "Meta de estudo " + suffix, now, now);
+            jdbcTemplate.update("""
+                    INSERT INTO app.study_goal_progress
+                    (id,owner_id,goal_id,measured_at,measured_value,note,created_at)
+                    VALUES (?,?,?,?,30,?,?)
+                    """, UUID.randomUUID(), owner, studyGoalId, now, "Progresso " + suffix, now);
+        }
+
         mvc.perform(get("/api/account/export").session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.schemaVersion").value(1))
@@ -157,7 +215,23 @@ class AprovaTrackApplicationTests {
                 .andExpect(jsonPath("$.data.category[0].name").value("Categoria privada A"))
                 .andExpect(jsonPath("$.data.discipline.length()").value(1))
                 .andExpect(jsonPath("$.data.category_discipline.length()").value(1))
-                .andExpect(jsonPath("$.data.category_discipline[0].user_id").value(ownerA.toString()));
+                .andExpect(jsonPath("$.data.category_discipline[0].user_id").value(ownerA.toString()))
+                .andExpect(jsonPath("$.data.contest.length()").value(1))
+                .andExpect(jsonPath("$.data.contest[0].name").value("Concurso privado A"))
+                .andExpect(jsonPath("$.data.notice.length()").value(1))
+                .andExpect(jsonPath("$.data.notice[0].title").value("Edital privado A"))
+                .andExpect(jsonPath("$.data.notice_version.length()").value(1))
+                .andExpect(jsonPath("$.data.notice_version[0].version_label").value("Versão inicial A"))
+                .andExpect(jsonPath("$.data.notice_item.length()").value(1))
+                .andExpect(jsonPath("$.data.notice_item[0].original_text").value("Item do edital A"))
+                .andExpect(jsonPath("$.data.study_availability_setting.length()").value(1))
+                .andExpect(jsonPath("$.data.availability_window.length()").value(1))
+                .andExpect(jsonPath("$.data.availability_rest_day.length()").value(1))
+                .andExpect(jsonPath("$.data.availability_exception.length()").value(1))
+                .andExpect(jsonPath("$.data.study_goal.length()").value(1))
+                .andExpect(jsonPath("$.data.study_goal[0].title").value("Meta de estudo A"))
+                .andExpect(jsonPath("$.data.study_goal_progress.length()").value(1))
+                .andExpect(jsonPath("$.data.study_goal_progress[0].note").value("Progresso A"));
 
         MvcResult categoryResult = mvc.perform(post("/api/library/categories").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
