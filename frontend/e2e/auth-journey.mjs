@@ -37,8 +37,10 @@ try {
   await page.getByLabel('E-mail').fill('email-invalido')
   await page.getByLabel('Senha').fill('SenhaE2E-Segura-2026!')
   await page.getByRole('button', { name: 'Entrar na plataforma' }).click()
-  await page.getByRole('alert').waitFor()
+  const emailValidity = await page.getByLabel('E-mail').evaluate(input => input.validity.typeMismatch)
+  assert.equal(emailValidity, true, 'browser must reject malformed email before submitting')
   assert.equal(await page.getByRole('heading', { name: 'Estude com estratégia.' }).count(), 1)
+  assert.equal(await page.getByRole('alert').count(), 0, 'client-side validation must prevent API submission')
 
   await page.getByLabel('E-mail').fill('e2e@aprovatrack.test')
   await page.getByLabel('Senha').fill('senha-incorreta-de-proposito')
