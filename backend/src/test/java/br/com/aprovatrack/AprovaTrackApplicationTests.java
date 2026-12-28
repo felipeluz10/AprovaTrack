@@ -676,7 +676,7 @@ class AprovaTrackApplicationTests {
         mvc.perform(get("/api/activities/"+activityId+"/learning-evidence").session(secondSession))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/learning-performance").param("contentId",child).session(secondSession))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+                .andExpect(status().isNotFound());
 
         mvc.perform(get("/api/dashboard/overview").param("from","2026-12-14").param("to","2026-12-28")
                 .session(session))
