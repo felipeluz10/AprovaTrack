@@ -14,7 +14,7 @@
 
 | ID | Critério | Evidência registrada | Estado | Próxima verificação |
 |---|---|---|---|---|
-| CT01 | Cadastro, autenticação e acesso seguro | PR #80 integra jornada Playwright: bootstrap, login, dashboard, cookie HttpOnly, reload/restauração, logout e novo login; P0 Browser E2E #50425474564 e Frontend CI #50425474524 passaram. | Teste automatizado parcial | Ampliar cenários negativos e revisar pendências adicionais da issue #25. |
+| CT01 | Cadastro, autenticação e acesso seguro | PR #80 integra jornada Playwright: bootstrap, login, dashboard, cookie HttpOnly, reload/restauração, logout e novo login; P0 Browser E2E #50425474564 e Frontend CI #50425474524 passaram. | Teste automatizado parcial | Ampliar cenários negativos de autenticação, autorização e expiração de sessão. |
 | CT02 | Biblioteca: categorias, disciplinas e hierarquia de conteúdos | Fluxo de integração cobre criação, associação, hierarquia, ciclo, arquivamento e reativação; PR #67 testa isolamento entre proprietários para categorias e conteúdos. | Teste automatizado parcial | Validar operações no frontend e ampliar isolamento para demais relações da biblioteca. |
 | CT03 | Profundidades de aprendizagem por conteúdo | Integração cobre profundidades, objetivos e pré-requisitos, inclusive prevenção de ciclo. | Teste automatizado parcial | Cobrir edição/exclusão e diferenças entre níveis de profundidade. |
 | CT04 | Cadastro de concurso e edital versionado | Há fluxo de integração para múltiplos concursos e editais/versões; PR #67 verifica que outro usuário não consegue consultar concurso alheio. | Teste automatizado parcial | Cobrir isolamento de editais/versões e preservação integral de versões anteriores. |
@@ -30,7 +30,7 @@
 | CT14 | Revisões básicas e atualização de progresso/domínio | Integração cobre criação/conclusão de revisão, tentativa, intervalo adaptativo e inclusão no planejamento. | Teste automatizado parcial | Cobrir limites de carga, reagendamento, falhas e histórico de domínio. |
 | CT15 | Dashboard, cobertura de edital, horas e relatório semanal | Teste de integração cobre agregados de dashboard para atividade, tempo, questões e acurácia. | Teste automatizado parcial | Cobrir cobertura de edital e filtros por concurso/período, incluindo reconciliação com domínio. |
 | CT16 | Reorganizar atividades pendentes sem perder concluídas/parciais nem alterar plano silenciosamente | PR #83 testa que nova proposta DRAFT não altera nem duplica atividades materializadas e preserva PARTIAL/COMPLETED (Backend CI #50563891867; P0 Browser E2E #50563891873). PR #84 reconcilia itens de planos aprovados por chave lógica, preservando IDs/status/histórico e evitando duplicação; Backend CI #50941338506 e P0 Browser E2E #50941338560 passaram. | Teste automatizado parcial | Ampliar casos de correspondência ambígua/múltiplos blocos e verificar histórico de sessões em todos os tipos de atividade. |
-| CT17 | Backup, restauração e exportação básica com proteção dos dados | PR #87 implementa exportação JSON autenticada e isolada por proprietário, incluindo biblioteca, materiais, concursos/edital, metas, planejamento, sessões, evidências, revisões e flashcards; teste PostgreSQL com dois usuários. Backup age criptografado e restore testados em PostgreSQL isolado. No commit e83e2ad, Backend CI #52350123081, Infrastructure Scripts CI #52350123218 e P0 Browser E2E #52350123064 passaram. | Teste automatizado parcial | Revisar formato/escopo e recuperação/importação; testar cópia rclone em destino remoto real, gestão de chaves, monitoramento e runbook. |
+| CT17 | Backup, restauração e exportação básica com proteção dos dados | PR #87 implementa exportação JSON autenticada e isolada por proprietário, incluindo biblioteca, materiais, concursos/edital, metas, planejamento, sessões, evidências, revisões e flashcards; teste PostgreSQL com dois usuários. Backup age criptografado e restore testados em PostgreSQL isolado. Os workflows do commit e83e2ad passaram; uma correção posterior da allowlist e dos testes está em validação. | Teste automatizado parcial | Revisar formato/escopo e recuperação/importação; testar cópia rclone em destino remoto real, gestão de chaves, monitoramento e runbook. |
 
 ## Verificações transversais
 
@@ -43,7 +43,7 @@
 | Recuperação temporal | PRs #60, #62, #63 e #65 cobrem stale heartbeat, transição atômica, idempotência e pausa manual; PR #82 testa corrida heartbeat/recovery; PR #86 testa interrupção real no navegador. | Automatizado parcial; consolidar na branch principal e ampliar cenários de carga/múltiplas sessões. |
 | Backup/restauração | PR #53 valida round-trip PostgreSQL; PR #87 acrescenta round-trip com age, checksum, ausência do dump em claro e restauração descriptografada em banco isolado. | Round-trip automatizado aprovado; destino remoto real, gestão de chave e monitoramento pendentes. |
 | Backup externo, criptografia e monitoramento | Runbook descreve backup local e cron; destino remoto depende de configuração do ambiente. | Pendente operacional. |
-| Autenticação frontend/API | PR #80 executa jornada de navegador com API real, cookie HttpOnly, reload, logout e novo login; issue #25 permanece aberta para pendências adicionais. | Automatizado parcial; revisar cenários remanescentes da issue #25. |
+| Autenticação frontend/API | PR #80 executa jornada de navegador com API real, cookie HttpOnly, reload, logout e novo login; issue #25 foi concluída em 19/12/2026. | Automatizado parcial; ampliar cenários negativos de autenticação, autorização e expiração de sessão. |
 
 ## Fora do P0
 
@@ -56,7 +56,7 @@ Gestão avançada de materiais, leitor PDF, rastreamento de posição, banco de 
 Prioridades de fechamento:
 
 1. Consolidar PRs #82 e #86 (CT11) e PRs #83 e #84 (CT16), após revisão e aceite.
-2. Revisar cenários adicionais de autenticação e fechar pendências da issue #25.
+2. Ampliar cenários negativos de autenticação, autorização e expiração de sessão.
 3. Ampliar isolamento multiusuário para editais/versões, mapeamentos, histórico de progresso, disponibilidade e demais relações P0.
 4. Revisar o contrato do JSON de exportação e testar recuperação/importação, se exigida pelo produto.
 5. Configurar e testar destino remoto rclone real, gestão/recuperação de chaves e monitoramento do backup.
