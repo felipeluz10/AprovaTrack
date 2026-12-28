@@ -24,9 +24,11 @@ class AccountExportServiceTest {
             "discipline_content","content_hierarchy","content_depth","content_depth_objective",
             "content_depth_prerequisite","study_material","content_material","depth_material",
             "material_progress","content_material_progress","contest","notice","notice_version",
-            "notice_item","notice_item_content_mapping","study_goal","study_activity","study_session",
+            "notice_item","notice_item_content_mapping","professional_goal","study_availability_setting",
+            "availability_window","availability_rest_day","availability_exception","study_goal",
+            "study_goal_progress","study_plan","study_plan_item","study_activity","study_session",
             "study_session_segment","activity_question_result","activity_self_assessment","study_review",
-            "study_review_attempt","study_availability_setting","flashcard_deck","flashcard","flashcard_deck_card",
+            "study_review_attempt","flashcard_deck","flashcard","flashcard_deck_card",
             "flashcard_content","flashcard_attempt");
         assertThat(data).doesNotContainKeys("user_account","auth_session","password_hash","csrf_token");
         verify(jdbc, atLeastOnce()).queryForList(contains("WHERE owner_id = ? ORDER BY 1"), eq(owner));
