@@ -1,26 +1,26 @@
 package br.com.aprovatrack.identity;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.http.*;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import java.net.CookieManager;
+import java.net.CookiePolicy;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Verifies idle-session expiration against the embedded servlet container,
- * rather than simulating invalidation with MockHttpSession.
- */
+/** Verifies idle-session expiration against the embedded servlet container. */
 @Testcontainers
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -45,58 +45,49 @@ class AuthenticationSessionExpiryTests {
     @LocalServerPort
     int port;
 
-    @Autowired
-    TestRestTemplate http;
-
     @Test
     void idleAuthenticatedSessionExpiresAtServletContainerAndProtectedApiReturns401() throws Exception {
         String base = "http://127.0.0.1:" + port;
-        ResponseEntity<String> csrfResponse = http.getForEntity(base + "/api/auth/csrf", String.class);
-        assertThat(csrfResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
-        String csrf = extract(csrfResponse.getBody(), "\\\"token\\\"\\s*:\\s*\\\"([^\\\"]+)\\\"");
-        String cookie = cookieFrom(csrfResponse);
-        assertThat(cookie).contains("APPROVATRACK_SESSION=");
+        CookieManager cookies = new CookieManager();
+        cookies.setCookiePolicy(CookiePolicy.ACCEPT_ALL);
+        HttpClient http = HttpClient.newBuilder().cookieHandler(cookies).build();
 
-        HttpHeaders bootstrapHeaders = new HttpHeaders();
-        bootstrapHeaders.setContentType(MediaType.APPLICATION_JSON);
-        bootstrapHeaders.set("Cookie", cookie);
-        bootstrapHeaders.set("X-CSRF-TOKEN", csrf);
-        HttpEntity<String> bootstrap = new HttpEntity<>("""
-                {"token":"ct01-expiry-test-bootstrap-secret","email":"expiry@example.test",
-                 "displayName":"Expiry Test","password":"Strong-Test-Password-2026!"}
-                """, bootstrapHeaders);
-        ResponseEntity<String> bootstrapResponse =
-                http.postForEntity(base + "/api/auth/bootstrap", bootstrap, String.class);
-        assertThat(bootstrapResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        if (bootstrapResponse.getHeaders().containsKey(HttpHeaders.SET_COOKIE)) {
-            cookie = cookieFrom(bootstrapResponse);
-        }
+        HttpResponse<String> csrfResponse = http.send(
+                HttpRequest.newBuilder(URI.create(base + "/api/auth/csrf")).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(csrfResponse.statusCode()).isEqualTo(200);
+        String csrf = extract(csrfResponse.body(), "\\\"token\\\"\\s*:\\s*\\\"([^\\\"]+)\\\"");
+        assertThat(cookies.getCookieStore().getCookies())
+                .anySatisfy(cookie -> assertThat(cookie.getName()).isEqualTo("APPROVATRACK_SESSION"));
 
-        HttpHeaders authenticatedHeaders = new HttpHeaders();
-        authenticatedHeaders.set("Cookie", cookie);
-        ResponseEntity<String> authenticated =
-                http.exchange(base + "/api/auth/me", HttpMethod.GET,
-                        new HttpEntity<>(authenticatedHeaders), String.class);
-        assertThat(authenticated.getStatusCode()).isEqualTo(HttpStatus.OK);
+        HttpResponse<String> bootstrapResponse = http.send(
+                HttpRequest.newBuilder(URI.create(base + "/api/auth/bootstrap"))
+                        .header("Content-Type", "application/json")
+                        .header("X-CSRF-TOKEN", csrf)
+                        .POST(HttpRequest.BodyPublishers.ofString("""
+                                {"token":"ct01-expiry-test-bootstrap-secret","email":"expiry@example.test",
+                                 "displayName":"Expiry Test","password":"Strong-Test-Password-2026!"}
+                                """))
+                        .build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(bootstrapResponse.statusCode()).isEqualTo(201);
+
+        HttpResponse<String> authenticated = http.send(
+                HttpRequest.newBuilder(URI.create(base + "/api/auth/me")).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(authenticated.statusCode()).isEqualTo(200);
 
         // The server-side idle timeout is one second; wait beyond it without touching the session.
         Thread.sleep(2_500);
 
-        ResponseEntity<String> expired =
-                http.exchange(base + "/api/auth/me", HttpMethod.GET,
-                        new HttpEntity<>(authenticatedHeaders), String.class);
-        assertThat(expired.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        HttpResponse<String> expired = http.send(
+                HttpRequest.newBuilder(URI.create(base + "/api/auth/me")).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(expired.statusCode()).isEqualTo(401);
 
-        ResponseEntity<String> protectedResource =
-                http.exchange(base + "/api/library/categories", HttpMethod.GET,
-                        new HttpEntity<>(authenticatedHeaders), String.class);
-        assertThat(protectedResource.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
-    }
-
-    private static String cookieFrom(ResponseEntity<?> response) {
-        String setCookie = response.getHeaders().getFirst(HttpHeaders.SET_COOKIE);
-        assertThat(setCookie).as("servlet session cookie").isNotBlank();
-        return setCookie.substring(0, setCookie.indexOf(';') >= 0 ? setCookie.indexOf(';') : setCookie.length());
+        HttpResponse<String> protectedResource = http.send(
+                HttpRequest.newBuilder(URI.create(base + "/api/library/categories")).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(protectedResource.statusCode()).isEqualTo(401);
     }
 
     private static String extract(String body, String regex) {
