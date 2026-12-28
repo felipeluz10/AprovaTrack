@@ -520,6 +520,22 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/library/materials/"+materialId).session(secondSession))
                 .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/materials/"+materialId+"/reading-position").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/materials/"+materialId+"/reading-sessions/current").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/materials/"+materialId+"/reading-sessions").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/materials/"+materialId+"/annotations").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/library/materials/"+materialId+"/reading-position").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"pageNumber":3,"progressPercent":25}
+                        """)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/materials/"+materialId+"/annotations").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"pageNumber":3,"body":"tentativa de acesso cruzado"}
+                        """)).andExpect(status().isNotFound());
         mvc.perform(get("/api/contests/"+contestId).session(secondSession))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/study-goals/"+studyGoalId).session(secondSession))
