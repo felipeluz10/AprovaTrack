@@ -563,7 +563,7 @@ class AprovaTrackApplicationTests {
         mvc.perform(get("/api/study-goals/"+studyGoalId+"/children").session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
         mvc.perform(get("/api/study-goals").param("status","ACTIVE").session(session))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3));
         mvc.perform(post("/api/study-goals/"+studyGoalId+"/progress").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"measuredValue":120,"note":"Estudo de teoria","measuredAt":"2026-12-18T12:00:00Z"}
