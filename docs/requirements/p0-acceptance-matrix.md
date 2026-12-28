@@ -14,7 +14,7 @@
 
 | ID | Critério | Evidência registrada | Estado | Próxima verificação |
 |---|---|---|---|---|
-| CT01 | Cadastro, autenticação e acesso seguro | Teste backend cobre bootstrap, login, logout e isolamento de recursos por proprietário; frontend tem tratamento 401/403 e testes de componente (PRs #50, #51, #59). | Teste automatizado parcial | Validar login, logout, bootstrap e restauração após reload com frontend e API reais integrados. |
+| CT01 | Cadastro, autenticação e acesso seguro | PR #80 integra jornada Playwright: bootstrap, login, dashboard, cookie HttpOnly, reload/restauração, logout e novo login; P0 Browser E2E #50425474564 e Frontend CI #50425474524 passaram. | Teste automatizado parcial | Ampliar cenários negativos e revisar pendências adicionais da issue #25. |
 | CT02 | Biblioteca: categorias, disciplinas e hierarquia de conteúdos | Fluxo de integração cobre criação, associação, hierarquia, ciclo, arquivamento e reativação; PR #67 testa isolamento entre proprietários para categorias e conteúdos. | Teste automatizado parcial | Validar operações no frontend e ampliar isolamento para demais relações da biblioteca. |
 | CT03 | Profundidades de aprendizagem por conteúdo | Integração cobre profundidades, objetivos e pré-requisitos, inclusive prevenção de ciclo. | Teste automatizado parcial | Cobrir edição/exclusão e diferenças entre níveis de profundidade. |
 | CT04 | Cadastro de concurso e edital versionado | Há fluxo de integração para múltiplos concursos e editais/versões; PR #67 verifica que outro usuário não consegue consultar concurso alheio. | Teste automatizado parcial | Cobrir isolamento de editais/versões e preservação integral de versões anteriores. |
@@ -24,13 +24,13 @@
 | CT08 | Editar, aprovar e versionar planejamento | Testes cobrem edição/exclusão DRAFT, bloqueio de alteração APPROVED e preservação do histórico/replanejamento (PRs #52, #54, #55, #58). | Teste automatizado parcial | Testar concorrência de edição/aprovação e aceite funcional ponta a ponta. |
 | CT09 | Criar e organizar atividades, subtarefas e blocos | Atividades são criadas a partir do plano e executadas por sessões. | Implementado — evidência pendente | Cobrir subtarefas e múltiplos blocos, transições e tempo planejado versus realizado. |
 | CT10 | Iniciar, pausar, retomar e concluir sessões de estudo | Integração cobre iniciar, pausar, retomar, concluir e impedir sessão simultânea; isolamento de sessão por usuário (PR #59). | Teste automatizado parcial | Cobrir concorrência entre comandos e reconciliação do tempo em cenários de falha. |
-| CT11 | Recuperar sessão interrompida sem contabilizar inatividade | PR #49 implementa heartbeat de 30s e timeout de 90s; PR #60 testa sessão stale, fechamento no último heartbeat, exclusão do downtime e idempotência; PR #62 torna recuperação/fechamento atômicos; PR #63 verifica preservação da pausa manual; PR #65 executa duas leituras GET concorrentes da mesma sessão stale e verifica respostas, estado PAUSED, tempo ativo e fechamento único do segmento (Backend CI run #50415543984: sucesso). | Teste automatizado parcial | Testar corrida real entre heartbeat e recovery, múltiplas sessões e interrupção real no navegador. |
+| CT11 | Recuperar sessão interrompida sem contabilizar inatividade | Além das evidências anteriores (PRs #49, #60, #62, #63 e #65), PR #82 adiciona corrida heartbeat × recovery, validada em Backend CI #50515436379 e P0 Browser E2E #50515436429. PR #86 executa interrupção real do contexto do navegador, aguarda timeout e verifica sessão PAUSED, atividade IN_PROGRESS e downtime excluído; Backend CI #51178612682, Frontend CI #51178612687 e P0 Browser E2E #51178612931 passaram. | Teste automatizado parcial | Consolidar os testes no fluxo principal e ampliar concorrência sob carga/múltiplas sessões; não marcar Validado sem aceite ponta a ponta completo. |
 | CT12 | Registrar questões e resultados agregados | Integração cobre validação de quantidades, agregação de questões/acertos/erros e acurácia. | Teste automatizado parcial | Cobrir datas, fontes, edição e associação a conteúdos/concursos. |
 | CT13 | Registrar autoavaliação e evidências de aprendizagem | Integração cobre autoavaliação, evidências de questões e agregados por conteúdo. | Teste automatizado parcial | Cobrir vínculo com sessão e preservação do histórico em alterações subsequentes. |
 | CT14 | Revisões básicas e atualização de progresso/domínio | Integração cobre criação/conclusão de revisão, tentativa, intervalo adaptativo e inclusão no planejamento. | Teste automatizado parcial | Cobrir limites de carga, reagendamento, falhas e histórico de domínio. |
 | CT15 | Dashboard, cobertura de edital, horas e relatório semanal | Teste de integração cobre agregados de dashboard para atividade, tempo, questões e acurácia. | Teste automatizado parcial | Cobrir cobertura de edital e filtros por concurso/período, incluindo reconciliação com domínio. |
-| CT16 | Reorganizar atividades pendentes sem perder concluídas/parciais nem alterar plano silenciosamente | Geração de nova versão preserva plano anterior e associa versão anterior; edição/aprovação é explícita. | Teste automatizado parcial | Testar especificamente pendências, atividades parciais/concluídas, proposta, aprovação e não alteração silenciosa. |
-| CT17 | Backup, restauração e exportação básica com proteção dos dados | PR #47 adicionou dump customizado, checksum SHA-256, validação e restore com confirmação. PR #53 executou round-trip real em PostgreSQL 18 isolado e CI passou. | Teste automatizado parcial | Definir/implementar exportação básica solicitada no aceite; validar criptografia/armazenamento externo e procedimento operacional. |
+| CT16 | Reorganizar atividades pendentes sem perder concluídas/parciais nem alterar plano silenciosamente | PR #83 testa que nova proposta DRAFT não altera nem duplica atividades materializadas e preserva PARTIAL/COMPLETED (Backend CI #50563891867; P0 Browser E2E #50563891873). PR #84 reconcilia itens de planos aprovados por chave lógica, preservando IDs/status/histórico e evitando duplicação; Backend CI #50941338506 e P0 Browser E2E #50941338560 passaram. | Teste automatizado parcial | Ampliar casos de correspondência ambígua/múltiplos blocos e verificar histórico de sessões em todos os tipos de atividade. |
+| CT17 | Backup, restauração e exportação básica com proteção dos dados | PR #87 implementa exportação JSON autenticada e isolada por proprietário, incluindo biblioteca, materiais, concursos/edital, metas, planejamento, sessões, evidências, revisões e flashcards; teste PostgreSQL com dois usuários. Backup age criptografado e restore testados em PostgreSQL isolado. No commit e83e2ad, Backend CI #52350123081, Infrastructure Scripts CI #52350123218 e P0 Browser E2E #52350123064 passaram. | Teste automatizado parcial | Revisar formato/escopo e recuperação/importação; testar cópia rclone em destino remoto real, gestão de chaves, monitoramento e runbook. |
 
 ## Verificações transversais
 
@@ -40,10 +40,10 @@
 | Backend CI | Maven verify com Testcontainers/PostgreSQL 18; PRs recentes executaram com sucesso. | Ativo; cobertura de domínio ainda incompleta. |
 | Frontend CI | Vitest/Vue Test Utils, type-check e build de produção configurados; PRs #50/#51 passaram. | Ativo; falta teste integrado contra API real. |
 | Isolamento por proprietário | PR #59 verifica acesso cruzado negado para planos, atividades e sessões; PR #67 amplia os testes para categorias, conteúdos, materiais, concursos, metas e flashcards (incluindo tentativas e filtro por deck). Backend CI run #50416637327: sucesso. | Automatizado parcial; ainda ampliar para editais/versões, mapeamentos, histórico de progresso, disponibilidade e demais relações P0. |
-| Recuperação temporal | PRs #60 e #63 cobrem stale heartbeat, último instante ativo, idempotência e preservação da pausa manual; PR #62 implementa a transição atômica; PR #65 testa duas leituras concorrentes da mesma sessão stale. | Automatizado parcial; concorrência heartbeat/recovery e interrupção real no navegador pendentes. |
-| Backup/restauração | PR #53 executa backup e restore efetivos em banco PostgreSQL 18 isolado. | Round-trip automatizado aprovado; política operacional pendente. |
+| Recuperação temporal | PRs #60, #62, #63 e #65 cobrem stale heartbeat, transição atômica, idempotência e pausa manual; PR #82 testa corrida heartbeat/recovery; PR #86 testa interrupção real no navegador. | Automatizado parcial; consolidar na branch principal e ampliar cenários de carga/múltiplas sessões. |
+| Backup/restauração | PR #53 valida round-trip PostgreSQL; PR #87 acrescenta round-trip com age, checksum, ausência do dump em claro e restauração descriptografada em banco isolado. | Round-trip automatizado aprovado; destino remoto real, gestão de chave e monitoramento pendentes. |
 | Backup externo, criptografia e monitoramento | Runbook descreve backup local e cron; destino remoto depende de configuração do ambiente. | Pendente operacional. |
-| Autenticação frontend/API | Fluxos e componentes existem; issue #25 permanece aberta. | Pendente de validação integrada real. |
+| Autenticação frontend/API | PR #80 executa jornada de navegador com API real, cookie HttpOnly, reload, logout e novo login; issue #25 permanece aberta para pendências adicionais. | Automatizado parcial; revisar cenários remanescentes da issue #25. |
 
 ## Fora do P0
 
@@ -55,11 +55,11 @@ Gestão avançada de materiais, leitor PDF, rastreamento de posição, banco de 
 
 Prioridades de fechamento:
 
-1. Completar CT11 com corrida concorrente heartbeat/recovery e interrupção real no navegador.
-2. Validar autenticação frontend/API em ambiente integrado (issue #25).
-3. Completar CT16 com cenários explícitos de pendências e atividades parciais/concluídas.
-4. Definir e entregar exportação básica do CT17.
-5. Ampliar isolamento multiusuário para editais/versões, mapeamentos, histórico de progresso, disponibilidade e demais relações P0.
+1. Consolidar PRs #82 e #86 (CT11) e PRs #83 e #84 (CT16), após revisão e aceite.
+2. Revisar cenários adicionais de autenticação e fechar pendências da issue #25.
+3. Ampliar isolamento multiusuário para editais/versões, mapeamentos, histórico de progresso, disponibilidade e demais relações P0.
+4. Revisar o contrato do JSON de exportação e testar recuperação/importação, se exigida pelo produto.
+5. Configurar e testar destino remoto rclone real, gestão/recuperação de chaves e monitoramento do backup.
 6. Executar testes de aceite ponta a ponta e registrar evidências por critério.
 
 Nenhum critério deve ser marcado como **Validado** sem execução comprovada.
