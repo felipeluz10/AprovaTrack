@@ -81,6 +81,7 @@ class AuthenticationSecurityTests {
                                 """))
                 .andExpect(status().isForbidden());
 
+        Integer usersBeforeRejectedBootstrap = jdbc.queryForObject("SELECT COUNT(*) FROM app.user_account", Integer.class);
         mvc.perform(post("/api/auth/bootstrap")
                         .session(session)
                         .header("X-CSRF-TOKEN", csrfToken)
@@ -92,7 +93,7 @@ class AuthenticationSecurityTests {
                 .andExpect(status().isUnauthorized());
 
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM app.user_account", Integer.class))
-                .isZero();
+                .isEqualTo(usersBeforeRejectedBootstrap);
     }
 
     @Test
