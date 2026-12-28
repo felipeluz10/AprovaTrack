@@ -498,6 +498,22 @@ class AprovaTrackApplicationTests {
                         """)).andExpect(status().isNotFound());
 
         // Cross-owner reads must not disclose library, material, contest, or goal resources.
+        mvc.perform(get("/api/profile/goals").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/profile/availability/windows").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/profile/availability/exceptions").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/library/contents/"+child+"/depths").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/depths/"+childBasicDepth+"/objectives").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/depths/"+childBasicDepth+"/prerequisites").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/notice-versions/"+versionTwoId+"/coverage").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/contests/"+contestId+"/coverage").session(secondSession))
+                .andExpect(status().isNotFound());
         mvc.perform(get("/api/library/categories/"+categoryId+"/disciplines").session(secondSession))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/library/contents/"+child).session(secondSession))
