@@ -608,6 +608,35 @@ class AprovaTrackApplicationTests {
                          "periodType":"CUSTOM","startDate":"2026-12-14","endDate":"2026-12-20",
                          "targetValue":1,"unit":"ITEMS"}
                         """.formatted(child))).andExpect(status().isNotFound());
+        // Updating an owner's study goal must also reject foreign contest, discipline, and content links.
+        MvcResult secondOwnedGoalResult = mvc.perform(post("/api/study-goals").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"title":"Meta própria do segundo usuário","type":"TIME","periodType":"CUSTOM",
+                         "startDate":"2026-12-14","endDate":"2026-12-20","targetValue":60,"unit":"MINUTES"}
+                        """)).andExpect(status().isCreated()).andReturn();
+        String secondOwnedGoalJson = secondOwnedGoalResult.getResponse().getContentAsString();
+        String secondOwnedGoalId = secondOwnedGoalJson.substring(secondOwnedGoalJson.indexOf("\\"id\\":\\"") + 6,
+                secondOwnedGoalJson.indexOf("\\"", secondOwnedGoalJson.indexOf("\\"id\\":\\"") + 6));
+        String updateGoalTemplate = """
+                {"contestId":"%s","disciplineId":"%s","contentId":"%s","title":"Meta atualizada",
+                 "type":"TIME","periodType":"CUSTOM","startDate":"2026-12-14","endDate":"2026-12-20",
+                 "targetValue":60,"unit":"MINUTES","status":"ACTIVE"}
+                """;
+        mvc.perform(put("/api/study-goals/"+secondOwnedGoalId).with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content(updateGoalTemplate.formatted(contestId, null, null)))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/study-goals/"+secondOwnedGoalId).with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content(updateGoalTemplate.formatted(null, disciplineId, null)))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/study-goals/"+secondOwnedGoalId).with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content(updateGoalTemplate.formatted(null, null, child)))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/study-goals").param("contestId",contestId).session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/study-goals").param("disciplineId",disciplineId).session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/study-goals").param("contentId",child).session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(get("/api/study-goals/"+studyGoalId+"/children").session(secondSession))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/study-goals/"+studyGoalId+"/progress").session(secondSession))
