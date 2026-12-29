@@ -746,6 +746,15 @@ class AprovaTrackApplicationTests {
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"pageNumber":3,"body":"tentativa de acesso cruzado"}
                         """)).andExpect(status().isNotFound());
+        // A session ID must be bound to the material in the URL, even for the same owner.
+        MvcResult otherMaterialResult=mvc.perform(post("/api/library/materials").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"title":"Outro material de teste","type":"ARTICLE","languageCode":"pt-BR"}
+                        """)).andExpect(status().isCreated()).andReturn();
+        String otherMaterialJson=otherMaterialResult.getResponse().getContentAsString();
+        int otherMaterialIdStart=otherMaterialJson.indexOf("\\"id\\":\\"")+6;
+        String otherMaterialId=otherMaterialJson.substring(otherMaterialIdStart,
+                otherMaterialJson.indexOf("\\"",otherMaterialIdStart));
         // Owner-created reading sessions and annotations must not be mutable by another account.
         MvcResult readingSessionResult=mvc.perform(post("/api/library/materials/"+materialId+"/reading-sessions")
                 .with(csrf()).session(session)).andExpect(status().isCreated()).andReturn();
@@ -759,6 +768,18 @@ class AprovaTrackApplicationTests {
                 .with(csrf()).session(secondSession)).andExpect(status().isNotFound());
         mvc.perform(post("/api/library/materials/"+materialId+"/reading-sessions/"+readingSessionId+"/finish")
                 .with(csrf()).session(secondSession)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/materials/"+otherMaterialId+"/reading-sessions/"+readingSessionId+"/pause")
+                .with(csrf()).session(session)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/materials/"+materialId+"/reading-sessions/"+readingSessionId+"/pause")
+                .with(csrf()).session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PAUSED"));
+        mvc.perform(post("/api/library/materials/"+otherMaterialId+"/reading-sessions/"+readingSessionId+"/resume")
+                .with(csrf()).session(session)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/materials/"+materialId+"/reading-sessions/"+readingSessionId+"/resume")
+                .with(csrf()).session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("RUNNING"));
+        mvc.perform(post("/api/library/materials/"+otherMaterialId+"/reading-sessions/"+readingSessionId+"/finish")
+                .with(csrf()).session(session)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/materials/"+materialId+"/reading-sessions/"+readingSessionId+"/finish")
+                .with(csrf()).session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"));
         MvcResult annotationResult=mvc.perform(post("/api/library/materials/"+materialId+"/annotations")
                 .with(csrf()).session(session).contentType(MediaType.APPLICATION_JSON).content("""
                         {"pageNumber":4,"body":"Anotação privada do proprietário"}
