@@ -475,6 +475,25 @@ class AprovaTrackApplicationTests {
         // Rest-day preferences are private to the owning profile.
         mvc.perform(get("/api/profile/availability/rest-days").session(secondSession))
                 .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get("/api/profile/availability").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.availabilityType").value("HYBRID"))
+                .andExpect(jsonPath("$.weeklyMaxMinutes").value(0));
+        mvc.perform(put("/api/profile/availability").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"availabilityType":"FLEXIBLE","weeklyMaxMinutes":600,"dailyTargetMinutes":60,
+                         "dailyMaxMinutes":120,"bufferPercent":10}
+                        """)).andExpect(status().isOk());
+        mvc.perform(get("/api/profile/availability").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.availabilityType").value("HYBRID"))
+                .andExpect(jsonPath("$.weeklyMaxMinutes").value(1200));
+        mvc.perform(put("/api/profile/availability/rest-days").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"dayOfWeek":1,"rest":true}
+                        """)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/profile/availability/rest-days").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0]").value(1));
+        mvc.perform(get("/api/profile/availability/rest-days").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0]").value(7));
         // Professional-profile goals are private to their owner across update, primary and archive operations.
         mvc.perform(put("/api/profile/goals/"+primaryGoalId).with(csrf()).session(secondSession)
                 .contentType(MediaType.APPLICATION_JSON).content("""
