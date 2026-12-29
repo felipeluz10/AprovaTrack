@@ -472,6 +472,15 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isOk()).andReturn();
         var secondSession = (org.springframework.mock.web.MockHttpSession) secondLoginResult.getRequest().getSession(false);
         assertThat(secondSession).isNotNull();
+        // Professional-profile goals are private to their owner across update, primary and archive operations.
+        mvc.perform(put("/api/profile/goals/"+primaryGoalId).with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"title":"Meta alterada indevidamente","area":"Tecnologia","priority":1,"status":"ACTIVE"}
+                        """)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/profile/goals/"+secondaryGoalId+"/primary").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/profile/goals/"+primaryGoalId+"/archive").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
         String windowJson=windowResult.getResponse().getContentAsString();
         String windowId=windowJson.substring(windowJson.indexOf("\"id\":\"")+6,
                 windowJson.indexOf("\"",windowJson.indexOf("\"id\":\"")+6));
