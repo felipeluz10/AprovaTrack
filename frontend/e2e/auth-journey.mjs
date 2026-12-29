@@ -15,13 +15,19 @@ try {
   await page.goto(`${baseUrl}/login`)
   await page.getByRole('heading', { name: 'Configure sua conta' }).waitFor()
 
+  // Invalid bootstrap credentials must be rejected before a valid first-account setup.
   await page.getByLabel('Nome').fill('Conta E2E AprovaTrack')
   await page.getByLabel('E-mail').fill('e2e@aprovatrack.test')
-  await page.getByLabel('Token de configuração').fill(token)
+  await page.getByLabel('Token de configuração').fill('token-invalido-de-proposito')
   await page.getByLabel('Senha (mínimo de 12 caracteres)').fill('SenhaE2E-Segura-2026!')
   await page.getByLabel('Confirme a senha').fill('SenhaE2E-Segura-2026!')
   await page.getByRole('button', { name: 'Criar conta e entrar' }).click()
+  await page.getByRole('alert').waitFor()
+  assert.equal(await page.getByRole('heading', { name: 'Configure sua conta' }).count(), 1,
+    'invalid bootstrap token must keep the user on account setup')
 
+  await page.getByLabel('Token de configuração').fill(token)
+  await page.getByRole('button', { name: 'Criar conta e entrar' }).click()
   await page.getByRole('heading', { name: 'Seu ritmo de estudos' }).waitFor()
   await page.getByText('Conta E2E AprovaTrack').waitFor()
   let sessionCookie = (await context.cookies()).find(cookie => cookie.name === 'APPROVATRACK_SESSION')
