@@ -472,6 +472,16 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isOk()).andReturn();
         var secondSession = (org.springframework.mock.web.MockHttpSession) secondLoginResult.getRequest().getSession(false);
         assertThat(secondSession).isNotNull();
+        // Dashboard aggregates must be owner-scoped and must not accept another owner's contest filter.
+        mvc.perform(get("/api/dashboard/overview").param("from","2026-12-14").param("to","2099-12-31")
+                .session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.plannedMinutes").value(0))
+                .andExpect(jsonPath("$.activityCount").value(0)).andExpect(jsonPath("$.questionCount").value(0))
+                .andExpect(jsonPath("$.correctCount").value(0)).andExpect(jsonPath("$.activeSeconds").value(0));
+        mvc.perform(get("/api/dashboard/overview").param("from","2026-12-14").param("to","2099-12-31")
+                .param("contestId",contestId).session(secondSession))
+                .andExpect(status().isNotFound());
+
         // Rest-day preferences are private to the owning profile.
         mvc.perform(get("/api/profile/availability/rest-days").session(secondSession))
                 .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
