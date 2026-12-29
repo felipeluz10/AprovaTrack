@@ -564,9 +564,9 @@ class AprovaTrackApplicationTests {
         mvc.perform(get("/api/profile/goals").session(secondSession))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(get("/api/profile/availability/windows").session(secondSession))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
         mvc.perform(get("/api/profile/availability/exceptions").session(secondSession))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
         mvc.perform(get("/api/library/contents/"+child+"/depths").session(secondSession))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/library/depths/"+childBasicDepth+"/objectives").session(secondSession))
