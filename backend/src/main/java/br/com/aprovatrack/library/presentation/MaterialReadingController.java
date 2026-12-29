@@ -53,15 +53,15 @@ public class MaterialReadingController {
     }
     @PostMapping("/reading-sessions/{sessionId}/pause")
     public SessionResponse pause(@AuthenticationPrincipal IdentityPrincipal user,@PathVariable UUID materialId,@PathVariable UUID sessionId){
-        return response(reading.pause(user.userId(),sessionId));
+        return response(reading.pause(user.userId(),materialId,sessionId));
     }
     @PostMapping("/reading-sessions/{sessionId}/resume")
     public SessionResponse resume(@AuthenticationPrincipal IdentityPrincipal user,@PathVariable UUID materialId,@PathVariable UUID sessionId){
-        return response(reading.resume(user.userId(),sessionId));
+        return response(reading.resume(user.userId(),materialId,sessionId));
     }
     @PostMapping("/reading-sessions/{sessionId}/finish")
     public SessionResponse finish(@AuthenticationPrincipal IdentityPrincipal user,@PathVariable UUID materialId,@PathVariable UUID sessionId){
-        return response(reading.finish(user.userId(),sessionId));
+        return response(reading.finish(user.userId(),materialId,sessionId));
     }
     @GetMapping("/annotations")
     public List<AnnotationResponse> annotations(@AuthenticationPrincipal IdentityPrincipal user,@PathVariable UUID materialId,@RequestParam(required=false) UUID contentId){
