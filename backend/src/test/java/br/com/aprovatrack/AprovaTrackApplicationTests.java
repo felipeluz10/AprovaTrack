@@ -618,18 +618,18 @@ class AprovaTrackApplicationTests {
         String secondOwnedGoalId = secondOwnedGoalJson.substring(secondOwnedGoalJson.indexOf("\\"id\\":\\"") + 6,
                 secondOwnedGoalJson.indexOf("\\"", secondOwnedGoalJson.indexOf("\\"id\\":\\"") + 6));
         String updateGoalTemplate = """
-                {"contestId":"%s","disciplineId":"%s","contentId":"%s","title":"Meta atualizada",
+                {"contestId":%s,"disciplineId":%s,"contentId":%s,"title":"Meta atualizada",
                  "type":"TIME","periodType":"CUSTOM","startDate":"2026-12-14","endDate":"2026-12-20",
                  "targetValue":60,"unit":"MINUTES","status":"ACTIVE"}
                 """;
         mvc.perform(put("/api/study-goals/"+secondOwnedGoalId).with(csrf()).session(secondSession)
-                .contentType(MediaType.APPLICATION_JSON).content(updateGoalTemplate.formatted(contestId, null, null)))
+                .contentType(MediaType.APPLICATION_JSON).content(updateGoalTemplate.formatted("\\\""+contestId+"\\\"", "null", "null")))
                 .andExpect(status().isNotFound());
         mvc.perform(put("/api/study-goals/"+secondOwnedGoalId).with(csrf()).session(secondSession)
-                .contentType(MediaType.APPLICATION_JSON).content(updateGoalTemplate.formatted(null, disciplineId, null)))
+                .contentType(MediaType.APPLICATION_JSON).content(updateGoalTemplate.formatted("null", "\\\""+disciplineId+"\\\"", "null")))
                 .andExpect(status().isNotFound());
         mvc.perform(put("/api/study-goals/"+secondOwnedGoalId).with(csrf()).session(secondSession)
-                .contentType(MediaType.APPLICATION_JSON).content(updateGoalTemplate.formatted(null, null, child)))
+                .contentType(MediaType.APPLICATION_JSON).content(updateGoalTemplate.formatted("null", "null", "\\\""+child+"\\\"")))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/study-goals").param("contestId",contestId).session(secondSession))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
