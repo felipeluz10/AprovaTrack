@@ -474,6 +474,38 @@ class AprovaTrackApplicationTests {
         // Cross-owner reads and writes must not expose nested notice/version/mapping or goal history.
         mvc.perform(get("/api/contests/"+contestId+"/notices").session(secondSession))
                 .andExpect(status().isNotFound());
+
+        // Cross-owner mutations must be rejected for contests, notices and notice versions.
+        mvc.perform(put("/api/contests/"+contestId).with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"name":"Concurso alterado","organization":"Órgão","positionTitle":"Cargo TI",
+                         "examiningBoard":"FGV","sphere":"STATE","location":"SP",
+                         "administrativeStatus":"ACTIVE","strategicPriority":1}
+                        """)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/contests/"+contestId+"/primary").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/contests/"+contestId+"/archive").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/contests/"+contestId+"/reactivate").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/contests/"+contestId+"/notices").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("{\\"title\\":\\"Tentativa\\",\\"noticeNumber\\":\\"99/2026\\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/notices/"+noticeId+"/versions").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("{\\"versionLabel\\":\\"Tentativa de versão\\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/notice-versions/"+versionTwoId+"/items").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"stableKey":"FOREIGN-01","itemType":"TOPIC","originalText":"Item indevido","weight":1,"sequenceOrder":99}
+                        """)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/notice-versions/"+versionTwoId+"/items/"+versionTwoItemOneId).with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"stableKey":"BD-01","itemType":"TOPIC","originalText":"Texto indevidamente alterado","weight":2,"sequenceOrder":1}
+                        """)).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/notice-versions/"+versionTwoId+"/items/"+versionTwoItemOneId).with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/notice-versions/"+versionTwoId+"/publish").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
         mvc.perform(get("/api/notices/"+noticeId+"/versions").session(secondSession))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/notice-versions/"+versionOneId+"/items").session(secondSession))
@@ -522,7 +554,25 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/library/contents/"+child).session(secondSession))
                 .andExpect(status().isNotFound());
+
+        mvc.perform(put("/api/library/contents/"+child).with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("{\\"name\\":\\"Conteúdo alterado\\",\\"description\\":\\"Tentativa\\\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/contents/"+child+"/archive").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/contents/"+child+"/reactivate").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
         mvc.perform(get("/api/library/materials/"+materialId).session(secondSession))
+                .andExpect(status().isNotFound());
+
+        mvc.perform(put("/api/library/materials/"+materialId).with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"title":"Material alterado","type":"BOOK","authorOrganization":"Editora",
+                         "description":"Tentativa","editionVersion":"3","languageCode":"pt-BR"}
+                        """)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/materials/"+materialId+"/archive").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/materials/"+materialId+"/reactivate").with(csrf()).session(secondSession))
                 .andExpect(status().isNotFound());
 
         // Cross-owner writes must also be rejected for library relationships and progress.
@@ -602,6 +652,18 @@ class AprovaTrackApplicationTests {
         mvc.perform(get("/api/contests/"+contestId).session(secondSession))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/study-goals/"+studyGoalId).session(secondSession))
+                .andExpect(status().isNotFound());
+
+        mvc.perform(put("/api/study-goals/"+studyGoalId).with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"contestId":"%s","contentId":"%s","title":"Meta alterada","type":"TIME",
+                         "periodType":"WEEKLY","startDate":"2026-12-14","endDate":"2026-12-20",
+                         "targetValue":600,"unit":"MINUTES","status":"ACTIVE"}
+                        """.formatted(contestId,child))).andExpect(status().isNotFound());
+        mvc.perform(post("/api/study-goals/"+studyGoalId+"/archive").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/study-goals/"+studyGoalId+"/progress").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("{\\"measuredValue\\":1,\\"note\\":\\"Tentativa\\\"}"))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/study-plans/"+firstPlanId).session(secondSession))
                 .andExpect(status().isNotFound());
