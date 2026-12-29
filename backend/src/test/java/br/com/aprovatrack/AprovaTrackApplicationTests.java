@@ -524,6 +524,39 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/library/materials/"+materialId).session(secondSession))
                 .andExpect(status().isNotFound());
+
+        // Cross-owner writes must also be rejected for library relationships and progress.
+        mvc.perform(put("/api/library/contents/"+child+"/materials/"+materialId).with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"MAIN\",\"sequenceOrder\":9}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/library/contents/"+child+"/materials/"+materialId).with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/materials/"+materialId+"/progress").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/library/materials/"+materialId+"/progress").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"COMPLETED\",\"progressPercent\":100}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/contents/"+child+"/materials/"+materialId+"/progress").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/library/contents/"+child+"/materials/"+materialId+"/progress").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"COMPLETED\",\"progressPercent\":100}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/library/categories/"+categoryId+"/disciplines/"+disciplineId)
+                .with(csrf()).session(secondSession)).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/library/categories/"+categoryId+"/disciplines/"+disciplineId)
+                .with(csrf()).session(secondSession)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/library/disciplines/"+disciplineId+"/contents/"+child)
+                .with(csrf()).session(secondSession)).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/library/disciplines/"+disciplineId+"/contents/"+child)
+                .with(csrf()).session(secondSession)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/library/contents/"+parentA+"/children/"+child)
+                .with(csrf()).session(secondSession)).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/library/contents/"+parentA+"/children/"+child)
+                .with(csrf()).session(secondSession)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/library/depths/"+childBasicDepth+"/materials/"+materialId)
+                .with(csrf()).session(secondSession).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"role\":\"MAIN\",\"sequenceOrder\":8}"))
+                .andExpect(status().isNotFound());
         mvc.perform(get("/api/library/materials/"+materialId+"/reading-position").session(secondSession))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/library/materials/"+materialId+"/reading-sessions/current").session(secondSession))
