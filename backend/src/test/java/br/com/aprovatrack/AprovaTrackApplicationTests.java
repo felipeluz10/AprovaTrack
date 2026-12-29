@@ -1029,6 +1029,8 @@ class AprovaTrackApplicationTests {
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"responseText":"Resposta indevida","rating":"AGAIN","confidence":1,"durationSeconds":10}
                         """)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/flashcards").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(get("/api/flashcards").param("deckId",deckId).session(secondSession))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(put("/api/flashcards/"+cardId+"/decks/"+deckId).with(csrf()).session(session))
