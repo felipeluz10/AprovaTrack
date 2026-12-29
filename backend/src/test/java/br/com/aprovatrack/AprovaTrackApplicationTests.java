@@ -393,10 +393,10 @@ class AprovaTrackApplicationTests {
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"dayOfWeek":7,"startTime":"09:00:00","endTime":"11:00:00","preference":"POSSIBLE"}
                         """)).andExpect(status().isBadRequest());
-        mvc.perform(post("/api/profile/availability/exceptions").with(csrf()).session(session)
+        MvcResult exceptionResult=mvc.perform(post("/api/profile/availability/exceptions").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"date":"2026-12-25","type":"UNAVAILABLE","note":"Feriado"}
-                        """)).andExpect(status().isCreated());
+                        """)).andExpect(status().isCreated()).andReturn();
         mvc.perform(post("/api/profile/availability/exceptions").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"date":"2026-12-25","type":"ADDITIONAL","startTime":"10:00:00","endTime":"12:00:00"}
@@ -407,6 +407,29 @@ class AprovaTrackApplicationTests {
                         """)).andExpect(status().isCreated());
         mvc.perform(get("/api/profile/availability/exceptions").session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+
+        String windowJson=windowResult.getResponse().getContentAsString();
+        String windowId=windowJson.substring(windowJson.indexOf("\"id\":\"")+6,
+                windowJson.indexOf("\"",windowJson.indexOf("\"id\":\"")+6));
+        String exceptionJson=exceptionResult.getResponse().getContentAsString();
+        String exceptionId=exceptionJson.substring(exceptionJson.indexOf("\"id\":\"")+6,
+                exceptionJson.indexOf("\"",exceptionJson.indexOf("\"id\":\"")+6));
+        mvc.perform(delete("/api/profile/availability/windows/"+windowId).with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/profile/availability/exceptions/"+exceptionId).with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/profile/availability/windows").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"dayOfWeek":2,"startTime":"08:00:00","endTime":"09:00:00","preference":"PREFERRED"}
+                        """)).andExpect(status().isCreated());
+        mvc.perform(post("/api/profile/availability/exceptions").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"date":"2026-12-27","type":"UNAVAILABLE","note":"Exceção do segundo usuário"}
+                        """)).andExpect(status().isCreated());
+        mvc.perform(get("/api/profile/availability/windows").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/profile/availability/exceptions").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
 
         MvcResult studyGoalResult=mvc.perform(post("/api/study-goals").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
