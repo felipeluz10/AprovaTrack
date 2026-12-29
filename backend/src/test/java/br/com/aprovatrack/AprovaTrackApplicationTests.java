@@ -556,7 +556,7 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isNotFound());
 
         mvc.perform(put("/api/library/contents/"+child).with(csrf()).session(secondSession)
-                .contentType(MediaType.APPLICATION_JSON).content("{\\"name\\":\\"Conteúdo alterado\\",\\"description\\":\\"Tentativa\\\"}"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\\"name\\":\\"Conteúdo alterado\\",\\"description\\":\\"Tentativa\\"}"))
                 .andExpect(status().isNotFound());
         mvc.perform(post("/api/library/contents/"+child+"/archive").with(csrf()).session(secondSession))
                 .andExpect(status().isNotFound());
@@ -663,7 +663,7 @@ class AprovaTrackApplicationTests {
         mvc.perform(post("/api/study-goals/"+studyGoalId+"/archive").with(csrf()).session(secondSession))
                 .andExpect(status().isNotFound());
         mvc.perform(post("/api/study-goals/"+studyGoalId+"/progress").with(csrf()).session(secondSession)
-                .contentType(MediaType.APPLICATION_JSON).content("{\\"measuredValue\\":1,\\"note\\":\\"Tentativa\\\"}"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\\"measuredValue\\":1,\\"note\\":\\"Tentativa\\"}"))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/study-plans/"+firstPlanId).session(secondSession))
                 .andExpect(status().isNotFound());
