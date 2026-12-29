@@ -615,8 +615,8 @@ class AprovaTrackApplicationTests {
                          "startDate":"2026-12-14","endDate":"2026-12-20","targetValue":60,"unit":"MINUTES"}
                         """)).andExpect(status().isCreated()).andReturn();
         String secondOwnedGoalJson = secondOwnedGoalResult.getResponse().getContentAsString();
-        String secondOwnedGoalId = secondOwnedGoalJson.substring(secondOwnedGoalJson.indexOf("\\"id\\":\\"") + 6,
-                secondOwnedGoalJson.indexOf("\\"", secondOwnedGoalJson.indexOf("\\"id\\":\\"") + 6));
+        String secondOwnedGoalId = secondOwnedGoalJson.substring(secondOwnedGoalJson.indexOf("\"id\":\"") + 6,
+                secondOwnedGoalJson.indexOf("\"", secondOwnedGoalJson.indexOf("\"id\":\"") + 6));
         String updateGoalTemplate = """
                 {"contestId":%s,"disciplineId":%s,"contentId":%s,"title":"Meta atualizada",
                  "type":"TIME","periodType":"CUSTOM","startDate":"2026-12-14","endDate":"2026-12-20",
