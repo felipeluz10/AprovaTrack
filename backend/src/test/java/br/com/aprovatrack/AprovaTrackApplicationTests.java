@@ -698,6 +698,12 @@ class AprovaTrackApplicationTests {
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"plannedDate":"2026-12-14","plannedMinutes":25}
                         """)).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/study-plans/"+firstPlanId+"/items/"+firstItemId).with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/study-plans/"+firstPlanId+"/approve").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/study-plans/"+firstPlanId+"/activities").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
         mvc.perform(put("/api/study-plans/"+firstPlanId+"/items/"+firstItemId).with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"plannedDate":"2026-12-14","plannedMinutes":45,"sequenceOrder":4}
@@ -735,6 +741,11 @@ class AprovaTrackApplicationTests {
         mvc.perform(get("/api/activities/"+activityId+"/current-session").session(secondSession))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/study-sessions/"+sessionId).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/activities/"+activityId+"/status").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"COMPLETED\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/activities/"+activityId+"/sessions").with(csrf()).session(secondSession))
                 .andExpect(status().isNotFound());
         mvc.perform(post("/api/study-sessions/"+sessionId+"/heartbeat").with(csrf()).session(secondSession))
                 .andExpect(status().isNotFound());
