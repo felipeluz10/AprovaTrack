@@ -408,7 +408,6 @@ class AprovaTrackApplicationTests {
         mvc.perform(get("/api/profile/availability/exceptions").session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
 
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
 
         MvcResult studyGoalResult=mvc.perform(post("/api/study-goals").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
@@ -494,7 +493,7 @@ class AprovaTrackApplicationTests {
         mvc.perform(get("/api/profile/availability/windows").session(secondSession))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
         mvc.perform(get("/api/profile/availability/exceptions").session(secondSession))
-        // Cross-owner reads and writes must not expose nested notice/version/mapping or goal history.
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
         mvc.perform(get("/api/contests/"+contestId+"/notices").session(secondSession))
                 .andExpect(status().isNotFound());
 
