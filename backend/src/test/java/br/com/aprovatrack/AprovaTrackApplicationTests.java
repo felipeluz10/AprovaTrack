@@ -582,6 +582,32 @@ class AprovaTrackApplicationTests {
                         """.formatted(child))).andExpect(status().isNotFound());
         mvc.perform(delete("/api/notice-mappings/"+mappingId).with(csrf()).session(secondSession))
                 .andExpect(status().isNotFound());
+        // A user must not create study goals linked to another owner's parent goal, contest,
+        // discipline, or learning content.
+        mvc.perform(post("/api/study-goals").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"parentGoalId":"%s","title":"Meta filha indevida","type":"CONTENT",
+                         "periodType":"CUSTOM","startDate":"2026-12-14","endDate":"2026-12-20",
+                         "targetValue":1,"unit":"ITEMS"}
+                        """.formatted(studyGoalId))).andExpect(status().isNotFound());
+        mvc.perform(post("/api/study-goals").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"contestId":"%s","title":"Meta de concurso alheio","type":"TIME",
+                         "periodType":"CUSTOM","startDate":"2026-12-14","endDate":"2026-12-20",
+                         "targetValue":60,"unit":"MINUTES"}
+                        """.formatted(contestId))).andExpect(status().isNotFound());
+        mvc.perform(post("/api/study-goals").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"disciplineId":"%s","title":"Meta de disciplina alheia","type":"CONTENT",
+                         "periodType":"CUSTOM","startDate":"2026-12-14","endDate":"2026-12-20",
+                         "targetValue":1,"unit":"ITEMS"}
+                        """.formatted(disciplineId))).andExpect(status().isNotFound());
+        mvc.perform(post("/api/study-goals").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"contentId":"%s","title":"Meta de conteúdo alheio","type":"CONTENT",
+                         "periodType":"CUSTOM","startDate":"2026-12-14","endDate":"2026-12-20",
+                         "targetValue":1,"unit":"ITEMS"}
+                        """.formatted(child))).andExpect(status().isNotFound());
         mvc.perform(get("/api/study-goals/"+studyGoalId+"/children").session(secondSession))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/study-goals/"+studyGoalId+"/progress").session(secondSession))
