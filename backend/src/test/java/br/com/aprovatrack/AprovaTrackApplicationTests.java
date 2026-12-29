@@ -752,8 +752,9 @@ class AprovaTrackApplicationTests {
                         {"title":"Outro material de teste","type":"ARTICLE","languageCode":"pt-BR"}
                         """)).andExpect(status().isCreated()).andReturn();
         String otherMaterialJson=otherMaterialResult.getResponse().getContentAsString();
-                otherMaterialJson.indexOf("\"",otherMaterialIdStart));
+        int otherMaterialIdStart=otherMaterialJson.indexOf("\"id\":\"")+6;
         String otherMaterialId=otherMaterialJson.substring(otherMaterialIdStart,
+                otherMaterialJson.indexOf("\"",otherMaterialIdStart));
                 otherMaterialJson.indexOf("\"",otherMaterialIdStart));
         // Owner-created reading sessions and annotations must not be mutable by another account.
         MvcResult readingSessionResult=mvc.perform(post("/api/library/materials/"+materialId+"/reading-sessions")
