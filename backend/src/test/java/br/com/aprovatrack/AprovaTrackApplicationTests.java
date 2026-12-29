@@ -755,7 +755,6 @@ class AprovaTrackApplicationTests {
         int otherMaterialIdStart=otherMaterialJson.indexOf("\"id\":\"")+6;
         String otherMaterialId=otherMaterialJson.substring(otherMaterialIdStart,
                 otherMaterialJson.indexOf("\"",otherMaterialIdStart));
-                otherMaterialJson.indexOf("\"",otherMaterialIdStart));
         // Owner-created reading sessions and annotations must not be mutable by another account.
         MvcResult readingSessionResult=mvc.perform(post("/api/library/materials/"+materialId+"/reading-sessions")
                 .with(csrf()).session(session)).andExpect(status().isCreated()).andReturn();
