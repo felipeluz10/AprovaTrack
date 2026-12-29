@@ -77,8 +77,8 @@ public class MaterialReadingService {
     }
 
     @Transactional
-    public Session pause(UUID owner, UUID id) {
-        Session s=session(owner,id); if (!s.status().equals("RUNNING")) throw conflict("Only running sessions can be paused");
+    public Session pause(UUID owner, UUID material, UUID id) {
+        Session s=requireSessionForMaterial(owner,material,id); if (!s.status().equals("RUNNING")) throw conflict("Only running sessions can be paused");
         Timestamp now=Timestamp.from(Instant.now());
         jdbc.update("UPDATE app.material_reading_segment SET ended_at=? WHERE owner_id=? AND session_id=? AND ended_at IS NULL",now,owner,id);
         jdbc.update("UPDATE app.material_reading_session SET status='PAUSED',paused_at=? WHERE owner_id=? AND id=?",now,owner,id);
@@ -86,8 +86,8 @@ public class MaterialReadingService {
     }
 
     @Transactional
-    public Session resume(UUID owner, UUID id) {
-        Session s=session(owner,id); if (!s.status().equals("PAUSED")) throw conflict("Only paused sessions can be resumed");
+    public Session resume(UUID owner, UUID material, UUID id) {
+        Session s=requireSessionForMaterial(owner,material,id); if (!s.status().equals("PAUSED")) throw conflict("Only paused sessions can be resumed");
         if (jdbc.queryForObject("SELECT COUNT(*) FROM app.material_reading_session WHERE owner_id=? AND status='RUNNING'",
                 Integer.class, owner) > 0) throw conflict("Another reading session is already running");
         Timestamp now=Timestamp.from(Instant.now());
@@ -97,8 +97,8 @@ public class MaterialReadingService {
     }
 
     @Transactional
-    public Session finish(UUID owner, UUID id) {
-        Session s=session(owner,id); if (s.status().equals("COMPLETED")) throw conflict("Reading session is already completed");
+    public Session finish(UUID owner, UUID material, UUID id) {
+        Session s=requireSessionForMaterial(owner,material,id); if (s.status().equals("COMPLETED")) throw conflict("Reading session is already completed");
         Timestamp now=Timestamp.from(Instant.now());
         if (s.status().equals("RUNNING"))
             jdbc.update("UPDATE app.material_reading_segment SET ended_at=? WHERE owner_id=? AND session_id=? AND ended_at IS NULL",now,owner,id);
@@ -179,6 +179,12 @@ public class MaterialReadingService {
                 return new Session(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),rs.getObject(3,UUID.class),rs.getString(4),
                     rs.getTimestamp(5).toInstant(),rs.getTimestamp(6)==null?null:rs.getTimestamp(6).toInstant(),
                     rs.getTimestamp(7)==null?null:rs.getTimestamp(7).toInstant(),rs.getLong(8));},owner,id);
+    }
+
+    private Session requireSessionForMaterial(UUID owner, UUID material, UUID id) {
+        Session existing=session(owner,id);
+        if (!existing.materialId().equals(material)) throw new EntityNotFoundException("Reading session not found");
+        return existing;
     }
 
     private Position mapPosition(ResultSet r)throws SQLException {
