@@ -514,6 +514,11 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/notice-versions/"+versionOneId+"/items/"+itemOneId+"/mappings").session(secondSession))
                 .andExpect(status().isNotFound());
+
+        mvc.perform(post("/api/notice-versions/"+versionOneId+"/items/"+itemOneId+"/mappings").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"contentId":"%s","status":"CONFIRMED","origin":"MANUAL"}
+                        """.formatted(child))).andExpect(status().isNotFound());
         mvc.perform(get("/api/contents/"+child+"/notice-mappings").session(secondSession))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/notice-versions/compare").param("before",versionOneId).param("after",versionTwoId)
@@ -857,6 +862,19 @@ class AprovaTrackApplicationTests {
         // A second owner cannot read the card, its attempts, or see it through a foreign deck filter.
         mvc.perform(get("/api/flashcards/"+cardId).session(secondSession)).andExpect(status().isNotFound());
         mvc.perform(get("/api/flashcards/"+cardId+"/attempts").session(secondSession)).andExpect(status().isNotFound());
+
+        mvc.perform(put("/api/flashcards/"+cardId).with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"front":"Frente alterada por terceiro","back":"Resposta indevida","explanation":"Tentativa"}
+                        """)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/flashcards/"+cardId+"/decks/"+deckId).with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/flashcards/"+cardId+"/contents/"+child).with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/flashcards/"+cardId+"/attempts").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"responseText":"Resposta indevida","rating":"AGAIN","confidence":1,"durationSeconds":10}
+                        """)).andExpect(status().isNotFound());
         mvc.perform(get("/api/flashcards").param("deckId",deckId).session(secondSession))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(put("/api/flashcards/"+cardId+"/decks/"+deckId).with(csrf()).session(session))
