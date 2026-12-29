@@ -1065,6 +1065,18 @@ class AprovaTrackApplicationTests {
                         {"contentId":"%s","sourceActivityId":"%s","dueDate":"2099-01-03","modality":"QUESTIONS"}
                         """.formatted(child,activityId))).andExpect(status().isNotFound());
 
+        // Reads of foreign content, hierarchy and depth relations must not disclose their existence.
+        mvc.perform(get("/api/library/contents/"+child+"/depths").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/contents/"+child+"/parents").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/contents/"+child+"/children").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/depths/"+childBasicDepth+"/objectives").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/depths/"+childBasicDepth+"/prerequisites").session(secondSession))
+                .andExpect(status().isNotFound());
+
         // Content-depth writes must enforce ownership for both content and depth identifiers.
         mvc.perform(post("/api/library/contents/"+child+"/depths/defaults").with(csrf()).session(secondSession))
                 .andExpect(status().isNotFound());
