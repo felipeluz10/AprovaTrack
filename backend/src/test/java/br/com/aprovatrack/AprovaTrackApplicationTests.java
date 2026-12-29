@@ -932,6 +932,32 @@ class AprovaTrackApplicationTests {
                 .andExpect(jsonPath("$.status").value("PENDING")).andReturn();
         String reviewJson=reviewResult.getResponse().getContentAsString();
         String reviewId=reviewJson.substring(reviewJson.indexOf("id")+5,reviewJson.indexOf(",")-1);
+        // Review creation must reject content and source activities owned by another account.
+        mvc.perform(post("/api/reviews").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"contentId":"%s","dueDate":"2099-01-03","modality":"QUESTIONS"}
+                        """.formatted(child))).andExpect(status().isNotFound());
+        mvc.perform(post("/api/reviews").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"contentId":"%s","sourceActivityId":"%s","dueDate":"2099-01-03","modality":"QUESTIONS"}
+                        """.formatted(child,activityId))).andExpect(status().isNotFound());
+
+        // Content-depth writes must enforce ownership for both content and depth identifiers.
+        mvc.perform(post("/api/library/contents/"+child+"/depths/defaults").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/contents/"+child+"/depths").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"code":"CUSTOM","name":"Nível personalizado"}
+                        """)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/depths/"+childBasicDepth+"/objectives").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"description":"Objetivo indevido"}
+                        """)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/library/depths/"+childBasicDepth+"/prerequisites/"+parentBasicDepth)
+                .with(csrf()).session(secondSession)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/library/depths/"+parentBasicDepth+"/prerequisites/"+childBasicDepth)
+                .with(csrf()).session(secondSession)).andExpect(status().isNotFound());
+
         // A different owner cannot mutate a review or its schedule.
         mvc.perform(post("/api/reviews/"+reviewId+"/complete").with(csrf()).session(secondSession)
                 .contentType(MediaType.APPLICATION_JSON).content("""
