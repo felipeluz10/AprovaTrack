@@ -482,6 +482,8 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/notice-versions/"+versionOneId+"/items/"+itemOneId+"/mappings").session(secondSession))
                 .andExpect(status().isNotFound());
+        mvc.perform(get("/api/contents/"+child+"/notice-mappings").session(secondSession))
+                .andExpect(status().isNotFound());
         mvc.perform(get("/api/notice-versions/compare").param("before",versionOneId).param("after",versionTwoId)
                 .session(secondSession)).andExpect(status().isNotFound());
         mvc.perform(put("/api/notice-mappings/"+mappingId).with(csrf()).session(secondSession)
@@ -538,6 +540,32 @@ class AprovaTrackApplicationTests {
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"pageNumber":3,"body":"tentativa de acesso cruzado"}
                         """)).andExpect(status().isNotFound());
+        // Owner-created reading sessions and annotations must not be mutable by another account.
+        MvcResult readingSessionResult=mvc.perform(post("/api/library/materials/"+materialId+"/reading-sessions")
+                .with(csrf()).session(session)).andExpect(status().isCreated()).andReturn();
+        String readingSessionJson=readingSessionResult.getResponse().getContentAsString();
+        int readingSessionIdStart=readingSessionJson.indexOf("\"id\":\"")+6;
+        String readingSessionId=readingSessionJson.substring(readingSessionIdStart,
+                readingSessionJson.indexOf("\"",readingSessionIdStart));
+        mvc.perform(post("/api/library/materials/"+materialId+"/reading-sessions/"+readingSessionId+"/pause")
+                .with(csrf()).session(secondSession)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/materials/"+materialId+"/reading-sessions/"+readingSessionId+"/resume")
+                .with(csrf()).session(secondSession)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/materials/"+materialId+"/reading-sessions/"+readingSessionId+"/finish")
+                .with(csrf()).session(secondSession)).andExpect(status().isNotFound());
+        MvcResult annotationResult=mvc.perform(post("/api/library/materials/"+materialId+"/annotations")
+                .with(csrf()).session(session).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"pageNumber":4,"body":"Anotação privada do proprietário"}
+                        """)).andExpect(status().isCreated()).andReturn();
+        String annotationJson=annotationResult.getResponse().getContentAsString();
+        int annotationIdStart=annotationJson.indexOf("\"id\":\"")+6;
+        String annotationId=annotationJson.substring(annotationIdStart,annotationJson.indexOf("\"",annotationIdStart));
+        mvc.perform(put("/api/library/materials/"+materialId+"/annotations/"+annotationId)
+                .with(csrf()).session(secondSession).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"pageNumber":5,"body":"alteração indevida"}
+                        """)).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/library/materials/"+materialId+"/annotations/"+annotationId)
+                .with(csrf()).session(secondSession)).andExpect(status().isNotFound());
         mvc.perform(get("/api/contests/"+contestId).session(secondSession))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/study-goals/"+studyGoalId).session(secondSession))
