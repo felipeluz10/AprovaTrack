@@ -488,6 +488,8 @@ class AprovaTrackApplicationTests {
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"contentId":"%s","status":"CONFIRMED","origin":"MANUAL"}
                         """.formatted(child))).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/notice-mappings/"+mappingId).with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
         mvc.perform(get("/api/study-goals/"+studyGoalId+"/children").session(secondSession))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/study-goals/"+studyGoalId+"/progress").session(secondSession))
@@ -756,6 +758,18 @@ class AprovaTrackApplicationTests {
                 .andExpect(jsonPath("$.status").value("PENDING")).andReturn();
         String reviewJson=reviewResult.getResponse().getContentAsString();
         String reviewId=reviewJson.substring(reviewJson.indexOf("id")+5,reviewJson.indexOf(",")-1);
+        // A different owner cannot mutate a review or its schedule.
+        mvc.perform(post("/api/reviews/"+reviewId+"/complete").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"performance":4,"difficulty":3,"confidence":3,"questionCount":5,
+                         "correctCount":4,"durationMinutes":10,"notes":"Tentativa indevida"}
+                        """)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/reviews/"+reviewId+"/postpone").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"dueDate":"2099-01-02"}
+                        """)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/reviews/"+reviewId+"/cancel").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
         mvc.perform(get("/api/reviews/"+reviewId).session(secondSession))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/reviews/"+reviewId+"/attempts").session(secondSession))
