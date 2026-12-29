@@ -472,6 +472,9 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isOk()).andReturn();
         var secondSession = (org.springframework.mock.web.MockHttpSession) secondLoginResult.getRequest().getSession(false);
         assertThat(secondSession).isNotNull();
+        // Rest-day preferences are private to the owning profile.
+        mvc.perform(get("/api/profile/availability/rest-days").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
         // Professional-profile goals are private to their owner across update, primary and archive operations.
         mvc.perform(put("/api/profile/goals/"+primaryGoalId).with(csrf()).session(secondSession)
                 .contentType(MediaType.APPLICATION_JSON).content("""
