@@ -1110,6 +1110,17 @@ class AprovaTrackApplicationTests {
                 .andExpect(jsonPath("$[0].intervalDays").value(3));
         mvc.perform(get("/api/activities").session(session).param("status","IN_PROGRESS"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        // Collection endpoints must remain owner-scoped, including when filtering by a foreign plan.
+        mvc.perform(get("/api/study-plans").param("weekStart","2026-12-14").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/activities").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/activities").param("planId",firstPlanId).session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/reviews").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/flashcard-decks").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
 
         MvcResult secondPlanResult=mvc.perform(post("/api/study-plans/generate").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
