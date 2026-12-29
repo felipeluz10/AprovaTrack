@@ -408,27 +408,6 @@ class AprovaTrackApplicationTests {
         mvc.perform(get("/api/profile/availability/exceptions").session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
 
-        String windowJson=windowResult.getResponse().getContentAsString();
-        String windowId=windowJson.substring(windowJson.indexOf("\"id\":\"")+6,
-                windowJson.indexOf("\"",windowJson.indexOf("\"id\":\"")+6));
-        String exceptionJson=exceptionResult.getResponse().getContentAsString();
-        String exceptionId=exceptionJson.substring(exceptionJson.indexOf("\"id\":\"")+6,
-                exceptionJson.indexOf("\"",exceptionJson.indexOf("\"id\":\"")+6));
-        mvc.perform(delete("/api/profile/availability/windows/"+windowId).with(csrf()).session(secondSession))
-                .andExpect(status().isNotFound());
-        mvc.perform(delete("/api/profile/availability/exceptions/"+exceptionId).with(csrf()).session(secondSession))
-                .andExpect(status().isNotFound());
-        mvc.perform(post("/api/profile/availability/windows").with(csrf()).session(secondSession)
-                .contentType(MediaType.APPLICATION_JSON).content("""
-                        {"dayOfWeek":2,"startTime":"08:00:00","endTime":"09:00:00","preference":"PREFERRED"}
-                        """)).andExpect(status().isCreated());
-        mvc.perform(post("/api/profile/availability/exceptions").with(csrf()).session(secondSession)
-                .contentType(MediaType.APPLICATION_JSON).content("""
-                        {"date":"2026-12-27","type":"UNAVAILABLE","note":"Exceção do segundo usuário"}
-                        """)).andExpect(status().isCreated());
-        mvc.perform(get("/api/profile/availability/windows").session(secondSession))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
-        mvc.perform(get("/api/profile/availability/exceptions").session(secondSession))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
 
         MvcResult studyGoalResult=mvc.perform(post("/api/study-goals").with(csrf()).session(session)
@@ -494,6 +473,27 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isOk()).andReturn();
         var secondSession = (org.springframework.mock.web.MockHttpSession) secondLoginResult.getRequest().getSession(false);
         assertThat(secondSession).isNotNull();
+        String windowJson=windowResult.getResponse().getContentAsString();
+        String windowId=windowJson.substring(windowJson.indexOf("\"id\":\"")+6,
+                windowJson.indexOf("\"",windowJson.indexOf("\"id\":\"")+6));
+        String exceptionJson=exceptionResult.getResponse().getContentAsString();
+        String exceptionId=exceptionJson.substring(exceptionJson.indexOf("\"id\":\"")+6,
+                exceptionJson.indexOf("\"",exceptionJson.indexOf("\"id\":\"")+6));
+        mvc.perform(delete("/api/profile/availability/windows/"+windowId).with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/profile/availability/exceptions/"+exceptionId).with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/profile/availability/windows").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"dayOfWeek":2,"startTime":"08:00:00","endTime":"09:00:00","preference":"PREFERRED"}
+                        """)).andExpect(status().isCreated());
+        mvc.perform(post("/api/profile/availability/exceptions").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"date":"2026-12-27","type":"UNAVAILABLE","note":"Exceção do segundo usuário"}
+                        """)).andExpect(status().isCreated());
+        mvc.perform(get("/api/profile/availability/windows").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/profile/availability/exceptions").session(secondSession))
         // Cross-owner reads and writes must not expose nested notice/version/mapping or goal history.
         mvc.perform(get("/api/contests/"+contestId+"/notices").session(secondSession))
                 .andExpect(status().isNotFound());
