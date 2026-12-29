@@ -868,6 +868,10 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isNotFound());
         mvc.perform(post("/api/study-sessions/"+sessionId+"/pause").with(csrf()).session(secondSession))
                 .andExpect(status().isNotFound());
+        mvc.perform(post("/api/study-sessions/"+sessionId+"/resume").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/study-sessions/"+sessionId+"/finish").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
         mvc.perform(post("/api/activities/"+activityId+"/sessions").with(csrf()).session(session))
                 .andExpect(status().isConflict());
         mvc.perform(post("/api/study-sessions/"+sessionId+"/pause").with(csrf()).session(session))
