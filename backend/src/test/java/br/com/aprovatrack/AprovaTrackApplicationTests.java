@@ -712,7 +712,7 @@ class AprovaTrackApplicationTests {
         mvc.perform(get("/api/learning-performance").param("contentId",child).session(secondSession))
                 .andExpect(status().isNotFound());
 
-        mvc.perform(get("/api/dashboard/overview").param("from","2026-12-14").param("to","2026-12-28")
+        mvc.perform(get("/api/dashboard/overview").param("from","2026-12-14").param("to","2099-12-31")
                 .session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.plannedMinutes").value(100))
                 .andExpect(jsonPath("$.activityCount").value(2)).andExpect(jsonPath("$.questionCount").value(15))
