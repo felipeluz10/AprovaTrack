@@ -393,10 +393,10 @@ class AprovaTrackApplicationTests {
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"dayOfWeek":7,"startTime":"09:00:00","endTime":"11:00:00","preference":"POSSIBLE"}
                         """)).andExpect(status().isBadRequest());
-        mvc.perform(post("/api/profile/availability/exceptions").with(csrf()).session(session)
+        MvcResult exceptionResult=mvc.perform(post("/api/profile/availability/exceptions").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"date":"2026-12-25","type":"UNAVAILABLE","note":"Feriado"}
-                        """)).andExpect(status().isCreated());
+                        """)).andExpect(status().isCreated()).andReturn();
         mvc.perform(post("/api/profile/availability/exceptions").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"date":"2026-12-25","type":"ADDITIONAL","startTime":"10:00:00","endTime":"12:00:00"}
@@ -407,6 +407,7 @@ class AprovaTrackApplicationTests {
                         """)).andExpect(status().isCreated());
         mvc.perform(get("/api/profile/availability/exceptions").session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+
 
         MvcResult studyGoalResult=mvc.perform(post("/api/study-goals").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
@@ -430,11 +431,11 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
         mvc.perform(post("/api/study-goals/"+studyGoalId+"/progress").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
-                        {"measuredValue":120,"note":"Estudo de teoria"}
+                        {"measuredValue":120,"note":"Estudo de teoria","measuredAt":"2026-12-15T12:00:00Z"}
                         """)).andExpect(status().isCreated());
         mvc.perform(post("/api/study-goals/"+studyGoalId+"/progress").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
-                        {"measuredValue":90,"note":"Resolução de questões"}
+                        {"measuredValue":90,"note":"Resolução de questões","measuredAt":"2026-12-16T12:00:00Z"}
                         """)).andExpect(status().isCreated());
         mvc.perform(get("/api/study-goals/"+studyGoalId).session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.currentProgress").value(210))
@@ -471,8 +472,102 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isOk()).andReturn();
         var secondSession = (org.springframework.mock.web.MockHttpSession) secondLoginResult.getRequest().getSession(false);
         assertThat(secondSession).isNotNull();
-        // Cross-owner reads and writes must not expose nested notice/version/mapping or goal history.
+        // Dashboard aggregates must be owner-scoped and must not accept another owner's contest filter.
+        mvc.perform(get("/api/dashboard/overview").param("from","2026-12-14").param("to","2099-12-31")
+                .session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.plannedMinutes").value(0))
+                .andExpect(jsonPath("$.activityCount").value(0)).andExpect(jsonPath("$.questionCount").value(0))
+                .andExpect(jsonPath("$.correctCount").value(0)).andExpect(jsonPath("$.activeSeconds").value(0));
+        mvc.perform(get("/api/dashboard/overview").param("from","2026-12-14").param("to","2099-12-31")
+                .param("contestId",contestId).session(secondSession))
+                .andExpect(status().isNotFound());
+
+        // Rest-day preferences are private to the owning profile.
+        mvc.perform(get("/api/profile/availability/rest-days").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get("/api/profile/availability").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.availabilityType").value("HYBRID"))
+                .andExpect(jsonPath("$.weeklyMaxMinutes").value(0));
+        mvc.perform(put("/api/profile/availability").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"availabilityType":"FLEXIBLE","weeklyMaxMinutes":600,"dailyTargetMinutes":60,
+                         "dailyMaxMinutes":120,"bufferPercent":10}
+                        """)).andExpect(status().isOk());
+        mvc.perform(get("/api/profile/availability").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.availabilityType").value("HYBRID"))
+                .andExpect(jsonPath("$.weeklyMaxMinutes").value(1200));
+        mvc.perform(put("/api/profile/availability/rest-days").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"dayOfWeek":1,"rest":true}
+                        """)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/profile/availability/rest-days").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0]").value(1));
+        mvc.perform(get("/api/profile/availability/rest-days").session(session))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0]").value(7));
+        // Professional-profile goals are private to their owner across update, primary and archive operations.
+        mvc.perform(put("/api/profile/goals/"+primaryGoalId).with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"title":"Meta alterada indevidamente","area":"Tecnologia","priority":1,"status":"ACTIVE"}
+                        """)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/profile/goals/"+secondaryGoalId+"/primary").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/profile/goals/"+primaryGoalId+"/archive").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        String windowJson=windowResult.getResponse().getContentAsString();
+        String windowId=windowJson.substring(windowJson.indexOf("\"id\":\"")+6,
+                windowJson.indexOf("\"",windowJson.indexOf("\"id\":\"")+6));
+        String exceptionJson=exceptionResult.getResponse().getContentAsString();
+        String exceptionId=exceptionJson.substring(exceptionJson.indexOf("\"id\":\"")+6,
+                exceptionJson.indexOf("\"",exceptionJson.indexOf("\"id\":\"")+6));
+        mvc.perform(delete("/api/profile/availability/windows/"+windowId).with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/profile/availability/exceptions/"+exceptionId).with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/profile/availability/windows").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"dayOfWeek":2,"startTime":"08:00:00","endTime":"09:00:00","preference":"PREFERRED"}
+                        """)).andExpect(status().isCreated());
+        mvc.perform(post("/api/profile/availability/exceptions").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"date":"2026-12-27","type":"UNAVAILABLE","note":"Exceção do segundo usuário"}
+                        """)).andExpect(status().isCreated());
+        mvc.perform(get("/api/profile/availability/windows").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/profile/availability/exceptions").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
         mvc.perform(get("/api/contests/"+contestId+"/notices").session(secondSession))
+                .andExpect(status().isNotFound());
+
+        // Cross-owner mutations must be rejected for contests, notices and notice versions.
+        mvc.perform(put("/api/contests/"+contestId).with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"name":"Concurso alterado","organization":"Órgão","positionTitle":"Cargo TI",
+                         "examiningBoard":"FGV","sphere":"STATE","location":"SP",
+                         "administrativeStatus":"ACTIVE","strategicPriority":1}
+                        """)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/contests/"+contestId+"/primary").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/contests/"+contestId+"/archive").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/contests/"+contestId+"/reactivate").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/contests/"+contestId+"/notices").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"Tentativa\",\"noticeNumber\":\"99/2026\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/notices/"+noticeId+"/versions").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"versionLabel\":\"Tentativa de versão\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/notice-versions/"+versionTwoId+"/items").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"stableKey":"FOREIGN-01","itemType":"TOPIC","originalText":"Item indevido","weight":1,"sequenceOrder":99}
+                        """)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/notice-versions/"+versionTwoId+"/items/"+versionTwoItemOneId).with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"stableKey":"BD-01","itemType":"TOPIC","originalText":"Texto indevidamente alterado","weight":2,"sequenceOrder":1}
+                        """)).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/notice-versions/"+versionTwoId+"/items/"+versionTwoItemOneId).with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/notice-versions/"+versionTwoId+"/publish").with(csrf()).session(secondSession))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/notices/"+noticeId+"/versions").session(secondSession))
                 .andExpect(status().isNotFound());
@@ -482,12 +577,76 @@ class AprovaTrackApplicationTests {
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/notice-versions/"+versionOneId+"/items/"+itemOneId+"/mappings").session(secondSession))
                 .andExpect(status().isNotFound());
+
+        mvc.perform(post("/api/notice-versions/"+versionOneId+"/items/"+itemOneId+"/mappings").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"contentId":"%s","status":"CONFIRMED","origin":"MANUAL"}
+                        """.formatted(child))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/contents/"+child+"/notice-mappings").session(secondSession))
+                .andExpect(status().isNotFound());
         mvc.perform(get("/api/notice-versions/compare").param("before",versionOneId).param("after",versionTwoId)
                 .session(secondSession)).andExpect(status().isNotFound());
         mvc.perform(put("/api/notice-mappings/"+mappingId).with(csrf()).session(secondSession)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"contentId":"%s","status":"CONFIRMED","origin":"MANUAL"}
                         """.formatted(child))).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/notice-mappings/"+mappingId).with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        // A user must not create study goals linked to another owner's parent goal, contest,
+        // discipline, or learning content.
+        mvc.perform(post("/api/study-goals").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"parentGoalId":"%s","title":"Meta filha indevida","type":"CONTENT",
+                         "periodType":"CUSTOM","startDate":"2026-12-14","endDate":"2026-12-20",
+                         "targetValue":1,"unit":"ITEMS"}
+                        """.formatted(studyGoalId))).andExpect(status().isNotFound());
+        mvc.perform(post("/api/study-goals").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"contestId":"%s","title":"Meta de concurso alheio","type":"TIME",
+                         "periodType":"CUSTOM","startDate":"2026-12-14","endDate":"2026-12-20",
+                         "targetValue":60,"unit":"MINUTES"}
+                        """.formatted(contestId))).andExpect(status().isNotFound());
+        mvc.perform(post("/api/study-goals").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"disciplineId":"%s","title":"Meta de disciplina alheia","type":"CONTENT",
+                         "periodType":"CUSTOM","startDate":"2026-12-14","endDate":"2026-12-20",
+                         "targetValue":1,"unit":"ITEMS"}
+                        """.formatted(disciplineId))).andExpect(status().isNotFound());
+        mvc.perform(post("/api/study-goals").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"contentId":"%s","title":"Meta de conteúdo alheio","type":"CONTENT",
+                         "periodType":"CUSTOM","startDate":"2026-12-14","endDate":"2026-12-20",
+                         "targetValue":1,"unit":"ITEMS"}
+                        """.formatted(child))).andExpect(status().isNotFound());
+        // Updating an owner's study goal must also reject foreign contest, discipline, and content links.
+        MvcResult secondOwnedGoalResult = mvc.perform(post("/api/study-goals").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"title":"Meta própria do segundo usuário","type":"TIME","periodType":"CUSTOM",
+                         "startDate":"2026-12-14","endDate":"2026-12-20","targetValue":60,"unit":"MINUTES"}
+                        """)).andExpect(status().isCreated()).andReturn();
+        String secondOwnedGoalJson = secondOwnedGoalResult.getResponse().getContentAsString();
+        String secondOwnedGoalId = secondOwnedGoalJson.substring(secondOwnedGoalJson.indexOf("\"id\":\"") + 6,
+                secondOwnedGoalJson.indexOf("\"", secondOwnedGoalJson.indexOf("\"id\":\"") + 6));
+        String updateGoalTemplate = """
+                {"contestId":%s,"disciplineId":%s,"contentId":%s,"title":"Meta atualizada",
+                 "type":"TIME","periodType":"CUSTOM","startDate":"2026-12-14","endDate":"2026-12-20",
+                 "targetValue":60,"unit":"MINUTES","status":"ACTIVE"}
+                """;
+        mvc.perform(put("/api/study-goals/"+secondOwnedGoalId).with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content(updateGoalTemplate.formatted("\""+contestId+"\"", "null", "null")))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/study-goals/"+secondOwnedGoalId).with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content(updateGoalTemplate.formatted("null", "\""+disciplineId+"\"", "null")))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/study-goals/"+secondOwnedGoalId).with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content(updateGoalTemplate.formatted("null", "null", "\""+child+"\"")))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/study-goals").param("contestId",contestId).session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/study-goals").param("disciplineId",disciplineId).session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/study-goals").param("contentId",child).session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(get("/api/study-goals/"+studyGoalId+"/children").session(secondSession))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/study-goals/"+studyGoalId+"/progress").session(secondSession))
@@ -498,15 +657,157 @@ class AprovaTrackApplicationTests {
                         """)).andExpect(status().isNotFound());
 
         // Cross-owner reads must not disclose library, material, contest, or goal resources.
+        mvc.perform(get("/api/profile/goals").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/profile/availability/windows").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/profile/availability/exceptions").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/library/contents/"+child+"/depths").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/depths/"+childBasicDepth+"/objectives").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/depths/"+childBasicDepth+"/prerequisites").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/notice-versions/"+versionTwoId+"/coverage").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/contests/"+contestId+"/coverage").session(secondSession))
+                .andExpect(status().isNotFound());
         mvc.perform(get("/api/library/categories/"+categoryId+"/disciplines").session(secondSession))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/library/contents/"+child).session(secondSession))
                 .andExpect(status().isNotFound());
+
+        mvc.perform(put("/api/library/contents/"+child).with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Conteúdo alterado\",\"description\":\"Tentativa\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/contents/"+child+"/archive").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/contents/"+child+"/reactivate").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
         mvc.perform(get("/api/library/materials/"+materialId).session(secondSession))
                 .andExpect(status().isNotFound());
+
+        mvc.perform(put("/api/library/materials/"+materialId).with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"title":"Material alterado","type":"BOOK","authorOrganization":"Editora",
+                         "description":"Tentativa","editionVersion":"3","languageCode":"pt-BR"}
+                        """)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/materials/"+materialId+"/archive").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/materials/"+materialId+"/reactivate").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+
+        // Cross-owner writes must also be rejected for library relationships and progress.
+        mvc.perform(put("/api/library/contents/"+child+"/materials/"+materialId).with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"MAIN\",\"sequenceOrder\":9}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/library/contents/"+child+"/materials/"+materialId).with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/materials/"+materialId+"/progress").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/library/materials/"+materialId+"/progress").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"COMPLETED\",\"progressPercent\":100}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/contents/"+child+"/materials/"+materialId+"/progress").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/library/contents/"+child+"/materials/"+materialId+"/progress").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"COMPLETED\",\"progressPercent\":100}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/library/categories/"+categoryId+"/disciplines/"+disciplineId)
+                .with(csrf()).session(secondSession)).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/library/categories/"+categoryId+"/disciplines/"+disciplineId)
+                .with(csrf()).session(secondSession)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/library/disciplines/"+disciplineId+"/contents/"+child)
+                .with(csrf()).session(secondSession)).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/library/disciplines/"+disciplineId+"/contents/"+child)
+                .with(csrf()).session(secondSession)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/library/contents/"+parentA+"/children/"+child)
+                .with(csrf()).session(secondSession)).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/library/contents/"+parentA+"/children/"+child)
+                .with(csrf()).session(secondSession)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/library/depths/"+childBasicDepth+"/materials/"+materialId)
+                .with(csrf()).session(secondSession).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"role\":\"MAIN\",\"sequenceOrder\":8}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/materials/"+materialId+"/reading-position").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/materials/"+materialId+"/reading-sessions/current").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/materials/"+materialId+"/reading-sessions").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/materials/"+materialId+"/annotations").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/library/materials/"+materialId+"/reading-position").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"pageNumber":3,"progressPercent":25}
+                        """)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/materials/"+materialId+"/annotations").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"pageNumber":3,"body":"tentativa de acesso cruzado"}
+                        """)).andExpect(status().isNotFound());
+        // A session ID must be bound to the material in the URL, even for the same owner.
+        MvcResult otherMaterialResult=mvc.perform(post("/api/library/materials").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"title":"Outro material de teste","type":"ARTICLE","languageCode":"pt-BR"}
+                        """)).andExpect(status().isCreated()).andReturn();
+        String otherMaterialJson=otherMaterialResult.getResponse().getContentAsString();
+        int otherMaterialIdStart=otherMaterialJson.indexOf("\"id\":\"")+6;
+        String otherMaterialId=otherMaterialJson.substring(otherMaterialIdStart,
+                otherMaterialJson.indexOf("\"",otherMaterialIdStart));
+        // Owner-created reading sessions and annotations must not be mutable by another account.
+        MvcResult readingSessionResult=mvc.perform(post("/api/library/materials/"+materialId+"/reading-sessions")
+                .with(csrf()).session(session)).andExpect(status().isCreated()).andReturn();
+        String readingSessionJson=readingSessionResult.getResponse().getContentAsString();
+        int readingSessionIdStart=readingSessionJson.indexOf("\"id\":\"")+6;
+        String readingSessionId=readingSessionJson.substring(readingSessionIdStart,
+                readingSessionJson.indexOf("\"",readingSessionIdStart));
+        mvc.perform(post("/api/library/materials/"+materialId+"/reading-sessions/"+readingSessionId+"/pause")
+                .with(csrf()).session(secondSession)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/materials/"+materialId+"/reading-sessions/"+readingSessionId+"/resume")
+                .with(csrf()).session(secondSession)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/materials/"+materialId+"/reading-sessions/"+readingSessionId+"/finish")
+                .with(csrf()).session(secondSession)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/materials/"+otherMaterialId+"/reading-sessions/"+readingSessionId+"/pause")
+                .with(csrf()).session(session)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/materials/"+materialId+"/reading-sessions/"+readingSessionId+"/pause")
+                .with(csrf()).session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PAUSED"));
+        mvc.perform(post("/api/library/materials/"+otherMaterialId+"/reading-sessions/"+readingSessionId+"/resume")
+                .with(csrf()).session(session)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/materials/"+materialId+"/reading-sessions/"+readingSessionId+"/resume")
+                .with(csrf()).session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("RUNNING"));
+        mvc.perform(post("/api/library/materials/"+otherMaterialId+"/reading-sessions/"+readingSessionId+"/finish")
+                .with(csrf()).session(session)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/materials/"+materialId+"/reading-sessions/"+readingSessionId+"/finish")
+                .with(csrf()).session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"));
+        MvcResult annotationResult=mvc.perform(post("/api/library/materials/"+materialId+"/annotations")
+                .with(csrf()).session(session).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"pageNumber":4,"body":"Anotação privada do proprietário"}
+                        """)).andExpect(status().isCreated()).andReturn();
+        String annotationJson=annotationResult.getResponse().getContentAsString();
+        int annotationIdStart=annotationJson.indexOf("\"id\":\"")+6;
+        String annotationId=annotationJson.substring(annotationIdStart,annotationJson.indexOf("\"",annotationIdStart));
+        mvc.perform(put("/api/library/materials/"+materialId+"/annotations/"+annotationId)
+                .with(csrf()).session(secondSession).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"pageNumber":5,"body":"alteração indevida"}
+                        """)).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/library/materials/"+materialId+"/annotations/"+annotationId)
+                .with(csrf()).session(secondSession)).andExpect(status().isNotFound());
         mvc.perform(get("/api/contests/"+contestId).session(secondSession))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/study-goals/"+studyGoalId).session(secondSession))
+                .andExpect(status().isNotFound());
+
+        mvc.perform(put("/api/study-goals/"+studyGoalId).with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"contestId":"%s","contentId":"%s","title":"Meta alterada","type":"TIME",
+                         "periodType":"WEEKLY","startDate":"2026-12-14","endDate":"2026-12-20",
+                         "targetValue":600,"unit":"MINUTES","status":"ACTIVE"}
+                        """.formatted(contestId,child))).andExpect(status().isNotFound());
+        mvc.perform(post("/api/study-goals/"+studyGoalId+"/archive").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/study-goals/"+studyGoalId+"/progress").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"measuredValue\":1,\"note\":\"Tentativa\"}"))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/study-plans/"+firstPlanId).session(secondSession))
                 .andExpect(status().isNotFound());
@@ -514,6 +815,12 @@ class AprovaTrackApplicationTests {
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"plannedDate":"2026-12-14","plannedMinutes":25}
                         """)).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/study-plans/"+firstPlanId+"/items/"+firstItemId).with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/study-plans/"+firstPlanId+"/approve").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/study-plans/"+firstPlanId+"/activities").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
         mvc.perform(put("/api/study-plans/"+firstPlanId+"/items/"+firstItemId).with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"plannedDate":"2026-12-14","plannedMinutes":45,"sequenceOrder":4}
@@ -548,9 +855,22 @@ class AprovaTrackApplicationTests {
         String sessionId=sessionJson.substring(sessionIdStart,sessionJson.indexOf(",",sessionIdStart)-1);
         mvc.perform(get("/api/activities/"+activityId).session(secondSession))
                 .andExpect(status().isNotFound());
+        mvc.perform(get("/api/activities/"+activityId+"/current-session").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/study-sessions/"+sessionId).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/activities/"+activityId+"/status").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"COMPLETED\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/activities/"+activityId+"/sessions").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
         mvc.perform(post("/api/study-sessions/"+sessionId+"/heartbeat").with(csrf()).session(secondSession))
                 .andExpect(status().isNotFound());
         mvc.perform(post("/api/study-sessions/"+sessionId+"/pause").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/study-sessions/"+sessionId+"/resume").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/study-sessions/"+sessionId+"/finish").with(csrf()).session(secondSession))
                 .andExpect(status().isNotFound());
         mvc.perform(post("/api/activities/"+activityId+"/sessions").with(csrf()).session(session))
                 .andExpect(status().isConflict());
@@ -669,8 +989,12 @@ class AprovaTrackApplicationTests {
         mvc.perform(get("/api/learning-performance").param("contentId",child).session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].questionCount").value(15))
                 .andExpect(jsonPath("$[0].accuracy").value(80.0)).andExpect(jsonPath("$[0].assessmentCount").value(1));
+        mvc.perform(get("/api/activities/"+activityId+"/learning-evidence").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/learning-performance").param("contentId",child).session(secondSession))
+                .andExpect(status().isNotFound());
 
-        mvc.perform(get("/api/dashboard/overview").param("from","2026-12-14").param("to","2026-12-20")
+        mvc.perform(get("/api/dashboard/overview").param("from","2026-12-14").param("to","2099-12-31")
                 .session(session))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.plannedMinutes").value(100))
                 .andExpect(jsonPath("$.activityCount").value(2)).andExpect(jsonPath("$.questionCount").value(15))
@@ -692,6 +1016,21 @@ class AprovaTrackApplicationTests {
         // A second owner cannot read the card, its attempts, or see it through a foreign deck filter.
         mvc.perform(get("/api/flashcards/"+cardId).session(secondSession)).andExpect(status().isNotFound());
         mvc.perform(get("/api/flashcards/"+cardId+"/attempts").session(secondSession)).andExpect(status().isNotFound());
+
+        mvc.perform(put("/api/flashcards/"+cardId).with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"front":"Frente alterada por terceiro","back":"Resposta indevida","explanation":"Tentativa"}
+                        """)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/flashcards/"+cardId+"/decks/"+deckId).with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(put("/api/flashcards/"+cardId+"/contents/"+child).with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/flashcards/"+cardId+"/attempts").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"responseText":"Resposta indevida","rating":"AGAIN","confidence":1,"durationSeconds":10}
+                        """)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/flashcards").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(get("/api/flashcards").param("deckId",deckId).session(secondSession))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(put("/api/flashcards/"+cardId+"/decks/"+deckId).with(csrf()).session(session))
@@ -716,6 +1055,78 @@ class AprovaTrackApplicationTests {
                 .andExpect(jsonPath("$.status").value("PENDING")).andReturn();
         String reviewJson=reviewResult.getResponse().getContentAsString();
         String reviewId=reviewJson.substring(reviewJson.indexOf("id")+5,reviewJson.indexOf(",")-1);
+        // Review creation must reject content and source activities owned by another account.
+        mvc.perform(post("/api/reviews").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"contentId":"%s","dueDate":"2099-01-03","modality":"QUESTIONS"}
+                        """.formatted(child))).andExpect(status().isNotFound());
+        mvc.perform(post("/api/reviews").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"contentId":"%s","sourceActivityId":"%s","dueDate":"2099-01-03","modality":"QUESTIONS"}
+                        """.formatted(child,activityId))).andExpect(status().isNotFound());
+
+        // Nested library and notice analytics/list endpoints must also enforce owner scope.
+        mvc.perform(get("/api/library/categories/"+categoryId+"/disciplines").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/contents/"+child+"/materials").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/depths/"+childBasicDepth+"/materials").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/materials/"+materialId+"/progress").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/notice-versions/"+versionOneId+"/mappings").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/notice-versions/"+versionOneId+"/coverage").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/contests/"+contestId+"/coverage").session(secondSession))
+                .andExpect(status().isNotFound());
+
+        // Reads of foreign content, hierarchy and depth relations must not disclose their existence.
+        mvc.perform(get("/api/library/contents/"+child+"/depths").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/contents/"+child+"/parents").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/contents/"+child+"/children").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/depths/"+childBasicDepth+"/objectives").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/depths/"+childBasicDepth+"/prerequisites").session(secondSession))
+                .andExpect(status().isNotFound());
+
+        // Content-depth writes must enforce ownership for both content and depth identifiers.
+        mvc.perform(post("/api/library/contents/"+child+"/depths/defaults").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/contents/"+child+"/depths").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"code":"CUSTOM","name":"Nível personalizado"}
+                        """)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/library/depths/"+childBasicDepth+"/objectives").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"description":"Objetivo indevido"}
+                        """)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/library/depths/"+childBasicDepth+"/prerequisites/"+parentBasicDepth)
+                .with(csrf()).session(secondSession)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/library/depths/"+parentBasicDepth+"/prerequisites/"+childBasicDepth)
+                .with(csrf()).session(secondSession)).andExpect(status().isNotFound());
+
+        // A different owner cannot mutate a review or its schedule.
+        mvc.perform(post("/api/reviews/"+reviewId+"/complete").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"performance":4,"difficulty":3,"confidence":3,"questionCount":5,
+                         "correctCount":4,"durationMinutes":10,"notes":"Tentativa indevida"}
+                        """)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/reviews/"+reviewId+"/postpone").with(csrf()).session(secondSession)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"dueDate":"2099-01-02"}
+                        """)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/reviews/"+reviewId+"/cancel").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/reviews/"+reviewId).session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/reviews/"+reviewId+"/attempts").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/reviews/"+reviewId+"/cancel").with(csrf()).session(secondSession))
+                .andExpect(status().isNotFound());
         mvc.perform(post("/api/reviews/"+reviewId+"/complete").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"performance":5,"difficulty":2,"confidence":4,"questionCount":10,
@@ -729,6 +1140,17 @@ class AprovaTrackApplicationTests {
                 .andExpect(jsonPath("$[0].intervalDays").value(3));
         mvc.perform(get("/api/activities").session(session).param("status","IN_PROGRESS"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        // Collection endpoints must remain owner-scoped, including when filtering by a foreign plan.
+        mvc.perform(get("/api/study-plans").param("weekStart","2026-12-14").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/activities").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/activities").param("planId",firstPlanId).session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/reviews").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/flashcard-decks").session(secondSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
 
         MvcResult secondPlanResult=mvc.perform(post("/api/study-plans/generate").with(csrf()).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("""
