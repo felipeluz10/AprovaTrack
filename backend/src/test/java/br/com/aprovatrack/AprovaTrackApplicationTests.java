@@ -1065,6 +1065,22 @@ class AprovaTrackApplicationTests {
                         {"contentId":"%s","sourceActivityId":"%s","dueDate":"2099-01-03","modality":"QUESTIONS"}
                         """.formatted(child,activityId))).andExpect(status().isNotFound());
 
+        // Nested library and notice analytics/list endpoints must also enforce owner scope.
+        mvc.perform(get("/api/library/categories/"+categoryId+"/disciplines").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/contents/"+child+"/materials").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/depths/"+childBasicDepth+"/materials").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/library/materials/"+materialId+"/progress").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/notice-versions/"+versionOneId+"/mappings").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/notice-versions/"+versionOneId+"/coverage").session(secondSession))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/contests/"+contestId+"/coverage").session(secondSession))
+                .andExpect(status().isNotFound());
+
         // Reads of foreign content, hierarchy and depth relations must not disclose their existence.
         mvc.perform(get("/api/library/contents/"+child+"/depths").session(secondSession))
                 .andExpect(status().isNotFound());
